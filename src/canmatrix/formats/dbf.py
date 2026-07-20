@@ -1,28 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2013, Eduard Broecker
-# All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without modification, are permitted provided that
-# the following conditions are met:
-#
-#    Redistributions of source code must retain the above copyright notice, this list of conditions and the
-#    following disclaimer.
-#    Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
-#    following disclaimer in the documentation and/or other materials provided with the distribution.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-# PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
-# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
-# OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-# DAMAGE.
 
-#
-# this script imports dbf-files in a canmatrix-object
-# dbf-files are the can-matrix-definitions of the busmaster-project (http://rbei-etas.github.io/busmaster/)
-#
 
 import copy
 import decimal
@@ -38,11 +15,9 @@ logger = logging.getLogger(__name__)
 
 
 def default_float_factory(value):  # type: (typing.Any) -> decimal.Decimal
-    return decimal.Decimal(value)
+    pass
 
 
-# TODO support for [START_PARAM_NODE_RX_SIG]
-# TODO support for [START_PARAM_NODE_TX_MSG]
 
 
 def decode_define(line):  # type: (str) -> typing.Tuple[str, str, str]
@@ -225,7 +200,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                     new_frame.arbitration_id.pgn = int(arb_id)
                 else:
                     new_frame.arbitration_id = canmatrix.ArbitrationId.from_compound_integer(int(arb_id))
-                #   Frame(int(Id), name, size, transmitter))
                 if extended == 'X':
                     logger.debug("Extended")
                     new_frame.arbitration_id.extended = True
@@ -287,7 +261,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                         multiplex=multiplex))
 
                 if int(byteorder) == 0:
-                    # this is dummy here, because internal lsb is default - for now
                     new_signal.set_startbit(
                         start_bit, bitNumbering=1, startLittle=True)
 
@@ -300,7 +273,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                     new_signal.add_values(value=temp.group(2), valueName=temp.group(1))
 
         for frame in db.frames:
-            # receiver is only given in the signals, so do propagate the receiver to the frame:
             frame.update_receiver()
     db.enum_attribs_to_values()
     free_signals_dummy_frame = db.frame_by_name("VECTOR__INDEPENDENT_SIG_MSG")
@@ -311,8 +283,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
 
 
 def dump(mydb, f, **options):
-    # type: (canmatrix.CanMatrix, typing.IO, **typing.Any) -> None
-    # create copy because export changes database
     db = copy.deepcopy(mydb)
     dbf_export_encoding = options.get("dbfExportEncoding", 'iso-8859-1')
     ignore_encoding_errors = options.get("ignoreEncodingErrors", "strict")
@@ -346,27 +316,19 @@ def dump(mydb, f, **options):
     if len(initial_values_of_all_singals) > 0 and (max(initial_values_of_all_singals) > 0 or min(initial_values_of_all_singals)) < 0:
         db.add_signal_defines("GenSigStartValue", 'FLOAT 0 100000000000')
 
-    # Frames
     for frame in db.frames:
         if frame.is_complex_multiplexed:
             logger.error("export complex multiplexers is not supported - ignoring frame " + frame.name)
             continue
 
-        # Name unMsgId m_ucLength m_ucNumOfSignals m_cDataFormat m_cFrameFormat? m_txNode
-        # m_cDataFormat Data format: 1-Intel, 0-Motorola.
-        # cFrameFormat Standard 'S' Extended 'X'
         extended = 'X' if frame.arbitration_id.extended == 1 else 'S'
         out_str += "[START_MSG] " + frame.name + \
             ",%d,%d,%d,0,%c," % (frame.arbitration_id.id, frame.size, len(frame.signals), extended)
         if not frame.transmitters:
             frame.add_transmitter("Vector__XXX")
-# DBF does not support multiple Transmitters
         out_str += frame.transmitters[0] + "\n"
 
         for signal in frame.signals:
-            # m_acName ucLength m_ucWhichByte m_ucStartBit
-            # m_ucDataFormat m_fOffset m_fScaleFactor m_acUnit m_acMultiplex m_rxNode
-            # m_ucDataFormat
             which_byte = int(
                 math.floor(
                     signal.get_startbit(
@@ -414,7 +376,6 @@ def dump(mydb, f, **options):
 
         out_str += "[END_MSG]\n\n"
 
-    # Board units
     out_str += "[NODE] "
     count = 1
     for ecu in db.ecus:
@@ -426,7 +387,6 @@ def dump(mydb, f, **options):
 
     out_str += "[START_DESC]\n\n"
 
-    # BU-descriptions
     out_str += "[START_DESC_MSG]\n"
     for frame in db.frames:
         if frame.comment is not None:
@@ -435,7 +395,6 @@ def dump(mydb, f, **options):
 
     out_str += "[END_DESC_MSG]\n"
 
-    # Frame descriptions
     out_str += "[START_DESC_NODE]\n"
     for ecu in db.ecus:
         if ecu.comment is not None:
@@ -444,7 +403,6 @@ def dump(mydb, f, **options):
 
     out_str += "[END_DESC_NODE]\n"
 
-    # signal descriptions
     out_str += "[START_DESC_SIG]\n"
     for frame in db.frames:
         if frame.is_complex_multiplexed:
@@ -460,7 +418,6 @@ def dump(mydb, f, **options):
 
     out_str += "[START_PARAM]\n"
 
-    # db-parameter
     out_str += "[START_PARAM_NET]\n"
     for (data_type, define) in sorted(list(db.global_defines.items())):
         default_val = define.defaultValue
@@ -469,7 +426,6 @@ def dump(mydb, f, **options):
         out_str += '"' + data_type + '",' + define.definition.replace(' ', ',') + ',' + default_val + '\n'
     out_str += "[END_PARAM_NET]\n"
 
-    # bu-parameter
     out_str += "[START_PARAM_NODE]\n"
     for (data_type, define) in sorted(list(db.ecu_defines.items())):
         default_val = define.defaultValue
@@ -478,7 +434,6 @@ def dump(mydb, f, **options):
         out_str += '"' + data_type + '",' + define.definition.replace(' ', ',') + ',' + default_val + '\n'
     out_str += "[END_PARAM_NODE]\n"
 
-    # frame-parameter
     out_str += "[START_PARAM_MSG]\n"
     for (data_type, define) in sorted(list(db.frame_defines.items())):
         default_val = define.defaultValue
@@ -488,7 +443,6 @@ def dump(mydb, f, **options):
 
     out_str += "[END_PARAM_MSG]\n"
 
-    # signal-parameter
     out_str += "[START_PARAM_SIG]\n"
     for (data_type, define) in list(db.signal_defines.items()):
         default_val = define.defaultValue
@@ -498,14 +452,12 @@ def dump(mydb, f, **options):
     out_str += "[END_PARAM_SIG]\n"
 
     out_str += "[START_PARAM_VAL]\n"
-    # board unit attributes:
     out_str += "[START_PARAM_NODE_VAL]\n"
     for ecu in db.ecus:
         for attrib, val in sorted(list(ecu.attributes.items())):
             out_str += ecu.name + ',"' + attrib + '","' + val + '"\n'
     out_str += "[END_PARAM_NODE_VAL]\n"
 
-    # messages-attributes:
     out_str += "[START_PARAM_MSG_VAL]\n"
     for frame in db.frames:
         if frame.is_complex_multiplexed:
@@ -515,7 +467,6 @@ def dump(mydb, f, **options):
             out_str += str(frame.arbitration_id.id) + ',S,"' + attrib + '","' + val + '"\n'
     out_str += "[END_PARAM_MSG_VAL]\n"
 
-    # signal-attributes:
     out_str += "[START_PARAM_SIG_VAL]\n"
     for frame in db.frames:
         if frame.is_complex_multiplexed:

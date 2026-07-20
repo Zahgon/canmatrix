@@ -1,30 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2013, Eduard Broecker
-# All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without
-# modification, are permitted provided that
-# the following conditions are met:
-#
-#    Redistributions of source code must retain the above copyright notice,
-#    this list of conditions and the following disclaimer.
-#    Redistributions in binary form must reproduce the above copyright notice,
-#    this list of conditions and the following disclaimer in the documentation
-#    and/or other materials provided with the distribution.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-# ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
-# LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,   PROCUREMENT OF
-# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
-# CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR  OTHERWISE)
-# ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-# POSSIBILITY OF SUCH DAMAGE.
 
-# TODO: Definitions should be disassembled
 
 import decimal
 import fnmatch
@@ -79,9 +54,6 @@ def arbitration_id_converter(source):  # type: (typing.Union[int, ArbitrationId]
 
 @attr.s
 class Ecu(object):
-    """
-    Represents one ECU.
-    """
 
     name = attr.ib()  # type: str
     comment = attr.ib(default=None)  # type: typing.Optional[str]
@@ -136,24 +108,8 @@ def normalize_value_table(table):  # type: (typing.Mapping) -> typing.MutableMap
 
 @attr.s(eq=False)
 class Signal(object):
-    """
-    Represents a Signal in CAN Matrix.
-
-    Signal has following attributes:
-
-    * name
-    * start_bit (internal start_bit, see get/set_startbit also)
-    * size (in Bits)
-    * is_little_endian (1: Intel, 0: Motorola)
-    * is_signed (bool)
-    * factor, offset, min, max
-    * receivers  (ECU Name)
-    * attributes, _values, unit, comment
-    * multiplex ('Multiplexor' or Number of Multiplex)
-    """
 
     name = attr.ib(default="")  # type: str
-    # float_factory = attr.ib(default=defaultFloatFactory)
     float_factory = defaultFloatFactory  # type: typing.Callable[[typing.Any], canmatrix.types.PhysicalValue]
     start_bit = attr.ib(default=0)  # type: int
     size = attr.ib(default=0)  # type: int
@@ -185,7 +141,6 @@ class Signal(object):
     mux_val_grp = attr.ib(factory=list)  # type: typing.MutableSequence[list]
     muxer_for_signal = attr.ib(default=None)  # type: typing.Optional[str]
 
-    # offset = attr.ib(converter=float_factory, default=0.0)  # type: float # ??
     calc_min_for_none = attr.ib(default=True)  # type: bool
     calc_max_for_none = attr.ib(default=True)  # type: bool
 
@@ -201,7 +156,7 @@ class Signal(object):
     )  # type: typing.Union[int, decimal.Decimal, None]
     @min.default
     def set_default_min(self):  # type: () -> canmatrix.types.OptionalPhysicalValue
-        return self.set_min()
+        pass
 
     max = attr.ib(
         converter=lambda value, float_factory=float_factory: (
@@ -212,7 +167,7 @@ class Signal(object):
     )  # type: canmatrix.types.OptionalPhysicalValue
     @max.default
     def set_default_max(self):
-        return self.set_max()
+        pass
 
     def __attrs_post_init__(self):
         self.multiplex = self.multiplex_setter(self.multiplex)
@@ -220,10 +175,7 @@ class Signal(object):
 
     @property
     def spn(self):  # type: () -> typing.Optional[int]
-        """Get signal J1939 SPN or None if not defined.
-
-        :rtype: typing.Optional[int]"""
-        return self.attributes.get("SPN", None)
+        pass
 
     def multiplex_setter(self, value):
         self.mux_val = None
@@ -249,7 +201,6 @@ class Signal(object):
             return mux_value == self.mux_val
 
     def attribute(self, attributeName, db=None, default=None):
-        # type: (str, CanMatrix, typing.Any) -> typing.Any
         """Get any Signal attribute by its name.
 
         :param str attributeName: attribute name, can be mandatory (ex: start_bit, size) or optional (customer) attribute.
@@ -340,11 +291,8 @@ class Signal(object):
         If startLittle is set, given start_bit is assumed start from lsb bit
         rather than the start of the signal data in the message data.
         """
-        # bit numbering not consistent with byte order. reverse
         if bitNumbering is not None and bitNumbering != self.is_little_endian:
             start_bit = start_bit - (start_bit % 8) + 7 - (start_bit % 8)
-        # if given start_bit is for the end of signal data (lsbit),
-        # convert to start of signal data (msbit)
         if startLittle is True and self.is_little_endian is False:
             start_bit = start_bit + 1 - self.size
         if start_bit < 0:
@@ -356,11 +304,8 @@ class Signal(object):
     def get_startbit(self, bit_numbering=None, start_little=None):
         """Get signal start bit. Handle byte and bit order."""
         startBitInternal = self.start_bit
-        # convert from big endian start bit at
-        # start bit(msbit) to end bit(lsbit)
         if start_little is True and self.is_little_endian is False:
             startBitInternal = startBitInternal + self.size - 1
-        # bit numbering not consistent with byte order. reverse
         if bit_numbering is not None and bit_numbering != self.is_little_endian:
             startBitInternal = startBitInternal - (startBitInternal % 8) + 7 - (startBitInternal % 8)
         return int(startBitInternal)
@@ -387,35 +332,13 @@ class Signal(object):
         )
 
     def set_min(self, min=None):
-        # type: (canmatrix.types.OptionalPhysicalValue) -> canmatrix.types.OptionalPhysicalValue
-        """Set minimal physical Signal value.
-
-        :param min: minimal physical value. If None and enabled (`calc_min_for_none`), compute using `calc_min`
-        """
-        self.min = min
-        if self.calc_min_for_none and self.min is None:
-            self.min = self.calc_min()
-
-        return self.min
+        pass
 
     def calc_min(self):  # type: () -> canmatrix.types.PhysicalValue
-        """Compute minimal physical Signal value based on offset and factor and `calculate_raw_range`."""
-        rawMin = self.calculate_raw_range()[0]
-
-        return self.offset + (self.float_factory(rawMin) * self.factor)
+        pass
 
     def set_max(self, max=None):
-        # type: (canmatrix.types.OptionalPhysicalValue) -> canmatrix.types.OptionalPhysicalValue
-        """Set maximal signal value.
-
-        :param max: minimal physical value. If None and enabled (`calc_max_for_none`), compute using `calc_max`
-        """
-        self.max = max
-
-        if self.calc_max_for_none and self.max is None:
-            self.max = self.calc_max()
-
-        return self.max
+        pass
 
     def calc_max(self):  # type: () -> canmatrix.types.PhysicalValue
         """Compute maximal physical Signal value based on offset, factor and `calculate_raw_range`."""
@@ -424,7 +347,6 @@ class Signal(object):
         return self.offset + (self.float_factory(rawMax) * self.factor)
 
     def phys2raw(self, value=None):
-        # type: (canmatrix.types.OptionalPhysicalValue) -> canmatrix.types.RawValue
         """Return the raw value (= as is on CAN).
 
         :param value: (scaled) value compatible with `decimal` or value choice to encode
@@ -447,7 +369,6 @@ class Signal(object):
         except Exception as e:
             raise e
 
-        # if not (0 <= value <= 10):
         if not (self.min <= value <= self.max):
             logger.warning(
                 "Value {} is not valid for {}. Min={} and Max={}".format(
@@ -461,25 +382,7 @@ class Signal(object):
         return raw_value
 
     def raw2phys(self, value, decode_to_str=False):
-        # type: (canmatrix.types.RawValue, bool) -> typing.Union[canmatrix.types.PhysicalValue, str]
-        """Decode the given raw value (= as is on CAN).
-
-        :param value: raw value compatible with `decimal`.
-        :param bool decode_to_str: If True, try to get value representation as *string* ('Init' etc.)
-        :return: physical value (scaled)
-        """
-        if self.is_float:
-            value = self.float_factory(value)
-
-        if decode_to_str:
-            for value_key, value_string in self.values.items():
-                if value_key == value:
-                    return value_string
-                    break
-
-        result = value * self.factor + self.offset  # type: typing.Union[canmatrix.types.PhysicalValue, str]
-
-        return result
+        pass
 
     def __str__(self):  # type: () -> str
         return self.name
@@ -487,9 +390,6 @@ class Signal(object):
 
 @attr.s(eq=False)
 class SignalGroup(object):
-    """
-    Represents signal-group, containing multiple Signals.
-    """
     name = attr.ib()  # type: str
     id = attr.ib()  # type: int
     signals = attr.ib(factory=list, repr=False)  # type: typing.MutableSequence[Signal]
@@ -505,25 +405,10 @@ class SignalGroup(object):
             self.signals.append(signal)
 
     def del_signal(self, signal):  # type: (Signal) -> None
-        """Remove Signal from SignalGroup.
-
-        :param Signal signal: signal to remove
-        """
-        if signal in self.signals:
-            self.signals.remove(signal)
+        pass
 
     def by_name(self, name):  # type: (str) -> typing.Union[Signal, None]
-        """
-        Find a Signal in the group by Signal name.
-
-        :param str name: Signal name to find
-        :return: signal contained in the group identified by name
-        :rtype: Signal
-        """
-        for test in self.signals:
-            if test.name == name:
-                return test
-        return None
+        pass
 
     def __iter__(self):  # type: () -> typing.Iterable[Signal]
         """Iterate over all contained signals."""
@@ -538,44 +423,25 @@ class SignalGroup(object):
 
 @attr.s
 class DecodedSignal(object):
-    """
-    Contains a decoded signal (frame decoding)
-
-    * rawValue : rawValue (value on the bus)
-    * physValue: physical Value (the scaled value)
-    * namedValue: value of Valuetable
-    * signal: pointer signal (object) which was decoded
-    """
     raw_value = attr.ib()  # type: canmatrix.types.RawValue
     signal = attr.ib()  # type: Signal
 
     @property
     def phys_value(self):  # type: () -> canmatrix.types.PhysicalValue
-        """
-        :return: physical Value (the scaled value)
-        :rtype: typing.Union[int, decimal.Decimal]
-        """
-        return self.signal.raw2phys(self.raw_value)
+        pass
 
     @property
     def named_value(self):
-        """
-        :return: value of Valuetable
-        :rtype: typing.Union[str, int, decimal.Decimal]
-        """
-        return self.signal.raw2phys(self.raw_value, decode_to_str=True)
+        pass
 
 
-# https://docs.python.org/3/library/itertools.html
 def grouper(iterable, n, fillvalue=None):
     """Collect data into fixed-length chunks or blocks."""
-    # grouper('ABCDEFG', 3, 'x') --> ABC DEF Gxx"
     args = [iter(iterable)] * n
     return zip_longest(*args, fillvalue=fillvalue)
 
 
 def unpack_bitstring(length, is_float, is_signed, bits):
-    # type: (int, bool, bool, typing.Any) -> typing.Union[float, int]
     """
     returns a value calculated from bits
     :param length: length of signal in bits
@@ -638,7 +504,6 @@ class ArbitrationId(object):
 
     def __attrs_post_init__(self):
         if self.extended is None:
-            # Mimicking old behaviour for now -- remove in the future
             self.extended = True
             warnings.warn(
                 "Please set 'extended' attribute as a boolean instead of "
@@ -655,104 +520,63 @@ class ArbitrationId(object):
 
     @property
     def j1939_pgn(self):
-        return self.pgn
+        pass
 
     @property
     def pgn(self):
-        if not self.extended:
-            raise J1939NeedsExtendedIdentifier
-        # PGN is bits 8-25 of the 29-Bit Extended CAN-ID
-        # Made up of PDU-S (8-15), PDU-F (16-23), Data Page (24) & Extended Data Page (25)
-        # If PDU-F >= 240 the PDU-S is interpreted as Group Extension
-        # If PDU-F < 240 the PDU-S is interpreted as a Destination Address
-        _pgn = 0
-        if self.j1939_pdu_format == 2:
-            _pgn += self.j1939_ps
-        _pgn += self.j1939_pf << 8
-        _pgn += self.j1939_dp << 16
-        _pgn += self.j1939_edp << 17
-
-        return _pgn
+        pass
 
     @pgn.setter
     def pgn(self, value):  # type: (int) -> None
-        self.extended = True
-        _pgn = value & 0x3FFFF
-        self.id &= 0xfc0000ff
-        self.id |= (_pgn << 8 & 0x3FFFF00)  # default pgn is None -> mypy reports error
+        pass
 
     @property
     def j1939_tuple(self):  # type: () -> typing.Tuple[int, int, int]
-        """Get tuple (destination, PGN, source)
-
-        :rtype: tuple"""
-
-        return self.j1939_destination, self.pgn, self.j1939_source
+        pass
 
     @property
     def j1939_destination(self):
-        if not self.extended:
-            raise J1939NeedsExtendedIdentifier
-        if self.j1939_pdu_format == 1:
-            destination = self.j1939_ps
-        else:
-            destination = None
-        return destination
+        pass
 
     @property
     def j1939_source(self):
-        if not self.extended:
-            raise J1939NeedsExtendedIdentifier
-        return self.id & 0xFF
+        pass
 
     @j1939_source.setter
     def j1939_source(self, value):  # type: (int) -> None
-        self.extended = True
-        self.id = (self.id & 0xffffff00) | (value & 0xff)
+        pass
 
     @property
     def j1939_ps(self):
-        if not self.extended:
-            raise J1939NeedsExtendedIdentifier
-        return (self.id >> 8) & 0xFF
+        pass
 
     @property
     def j1939_pf(self):
-        if not self.extended:
-            raise J1939NeedsExtendedIdentifier
-        return (self.id >> 16) & 0xFF
+        pass
 
     @property
     def j1939_pdu_format(self):
-        return 1 if (self.j1939_pf < 240) else 2
+        pass
 
     @property
     def j1939_dp(self):
-        if not self.extended:
-            raise J1939NeedsExtendedIdentifier
-        return (self.id >> 24) & 0x1
+        pass
 
     @property
     def j1939_edp(self):
-        if not self.extended:
-            raise J1939NeedsExtendedIdentifier
-        return (self.id >> 25) & 0x1
+        pass
 
     @property
     def j1939_priority(self):
-        if not self.extended:
-            raise J1939NeedsExtendedIdentifier
-        return (self.id >> 26) & 0x7
+        pass
 
     @j1939_priority.setter
     def j1939_priority(self, value):  # type: (int) -> None
-        self.extended = True
-        self.id = (self.id & 0x3ffffff) | ((value & 0x7) << 26)
+        pass
 
     @property
     def j1939_str(self):  # type: () -> str
-        return "DA:0x{da:02X} PGN:0x{pgn:04X} SA:0x{sa:02X}".format(
-            da=self.j1939_destination, pgn=self.pgn, sa=self.j1939_source)
+        pass
 
 
     @classmethod
@@ -787,11 +611,6 @@ class ArbitrationId(object):
 
 @attr.s(eq=False)
 class Endpoint(object):
-    """
-    Represents a Endpoint.
-
-    AUTOSAR Ethernet Frames Endpoints
-    """
     server_ip = attr.ib(default="")  # type: str
     server_port = attr.ib(default=0)  # type: int
     client_ip = attr.ib(default="")  # type: str
@@ -817,14 +636,6 @@ class AutosarSecOCProperties(object):
 
 @attr.s(eq=False)
 class Pdu(object):
-    """
-    Represents a PDU.
-
-    PDUs are hierarchical groups of signals which are needed to represent Flexray busses
-    Whereas a PDU is the same than a frame on CAN bus, at flexray a frame may consist of
-    multiple PDUs (a bit like multiple signal layout for multiplexed can frames).
-    This class is only used for flexray busses.
-    """
 
     name = attr.ib(default="")  # type: str
     size = attr.ib(default=0)  # type: int
@@ -837,7 +648,6 @@ class Pdu(object):
     cycle_time = attr.ib(default=0)  # type: int
 
     def add_signal(self, signal):
-        # type: (Signal) -> Signal
         """
         Add Signal to Pdu.
 
@@ -869,14 +679,9 @@ class Pdu(object):
                 newGroup.add_signal(signalId)
 
     def get_signal_group_for_signal(self, signal_to_find):
-        for signal_group in self.signalGroups:
-            for signal in signal_group:
-                if signal == signal_to_find:
-                    return signal_group
-        return None
+        pass
 
     def signal_by_name(self, name):
-        # type: (str) -> typing.Union[Signal, None]
         """
         Get signal by name.
 
@@ -891,31 +696,11 @@ class Pdu(object):
 
 @attr.s(eq=False)
 class Frame(object):
-    """
-    Represents CAN Frame.
-
-    The Frame has following mandatory attributes
-
-    * arbitration_id,
-    * name,
-    * transmitters (list of ECU names),
-    * size (DLC),
-    * signals (list of signal-objects),
-    * attributes (list of attributes),
-    * receivers (list of ECU names),
-    * comment
-
-    and any *custom* attributes in `attributes` dict.
-
-    Frame signals can be accessed using the iterator.
-    """
 
     name = attr.ib(default="")  # type: str
-    # mypy Unsupported converter:
     arbitration_id = attr.ib(converter=arbitration_id_converter, default=0)  # type: ArbitrationId
     size = attr.ib(default=0)  # type: int
     transmitters = attr.ib(factory=list)  # type: typing.MutableSequence[str]
-    # extended = attr.ib(default=False)  # type: bool
     is_complex_multiplexed = attr.ib(default=False)  # type: bool
     is_fd = attr.ib(default=False)  # type: bool
     comment = attr.ib(default="")  # type: str
@@ -928,8 +713,6 @@ class Frame(object):
     cycle_time = attr.ib(default=0)  # type: int
 
     is_j1939 = attr.ib(default=False)  # type: bool
-    # ('cycleTime', '_cycleTime', int, None),
-    # ('sendType', '_sendType', str, None),
 
     pdus = attr.ib(factory=list)  # type: typing.MutableSequence[Pdu]
     pdu_name = attr.ib(default="")  # type: str
@@ -941,106 +724,57 @@ class Frame(object):
 
     @property
     def is_multiplexed(self):  # type: () -> bool
-        """Frame is multiplexed if at least one of its signals is a multiplexer."""
-        for sig in self.signals:
-            if sig.is_multiplexer:
-                return True
-        return False
+        pass
 
     @property
     def get_multiplexer(self):  # type: () -> typing.Union[Signal, None]
-        """get multiplexer signal if any in frame."""
-        for sig in self.signals:
-            if sig.is_multiplexer:
-                return sig
-        return None
+        pass
 
     @property
     def get_multiplexer_values(self):  # type: () -> typing.Sequence[int]
-        """get possible multiplexer values."""
-        multiplexer_values = {
-            sig.mux_val
-            for sig in self.signals
-            if sig.mux_val is not None
-        }
-        return list(multiplexer_values)
+        pass
 
     def get_signals_for_multiplexer_value(self, mux_value):
-        # type: (int) -> typing.Sequence[Signal]
-        """Find Frame Signals by given muxer value.
-        :param int mux_value: muxer value
-        :return: list of signals relevant for given muxer value.
-        :rtype: list of signals
-        """
-        muxed_signals = []
-        for sig in self.signals:
-            if (sig.mux_val is None and not sig.is_multiplexer) or sig.mux_val == mux_value:
-                muxed_signals.append(sig)
-        return muxed_signals
+        pass
 
     @property
     def is_pdu_container(self):  # type: () -> bool
-        return len(self.pdus) > 0
+        pass
 
     @property
     def get_pdu_id_values(self):  # type: () -> typing.Sequence[int]
-        return list({pdu.id for pdu in self.pdus})
+        pass
 
     @property
     def pgn(self):  # type: () -> int
-        return self.arbitration_id.pgn
+        pass
 
     @pgn.setter
     def pgn(self, value):  # type: (int) -> None
-        self.arbitration_id.pgn = value
+        pass
 
     @property
     def priority(self):  # type: () -> int
-        """Get J1939 priority."""
-        return self.arbitration_id.j1939_priority
+        pass
 
     @priority.setter
     def priority(self, value):  # type: (int) -> None
-        """Set J1939 priority."""
-        self.arbitration_id.j1939_priority = value
+        pass
 
     @property
     def source(self):  # type: () -> int
-        """Get J1939 source."""
-        return  self.arbitration_id.j1939_source
+        pass
 
     @source.setter
     def source(self, value):  # type: (int) -> None
-        """Set J1939 source."""
-        self.arbitration_id.j1939_source = value
+        pass
 
     @property
     def effective_cycle_time(self):
-        """Calculate effective cycle time for frame, depending on singal cycle times"""
-        min_cycle_time_list = [y for y in [x.cycle_time for x in self.signals] + [self.cycle_time] if y != 0]
-        if len(min_cycle_time_list) == 0:
-            return 0
-        elif len(min_cycle_time_list) == 1:
-            return min_cycle_time_list[0]
-        else:
-            gcd = canmatrix.utils.get_gcd(min_cycle_time_list[0], min_cycle_time_list[1])
-            for i in range(2, len(min_cycle_time_list)):
-                gcd = canmatrix.utils.get_gcd(gcd, min_cycle_time_list[i])
-            return gcd
-        #    return min(min_cycle_time_list)
+        pass
 
-    # @property
-    # def sendType(self, db = None):
-    #    if self._sendType is None:
-    #        self._sendType = self.attribute("GenMsgSendType")
-    #    return self._sendType
-    #
-    # @sendType.setter
-    # def sendType(self, value):
-    #    self._sendType = value
 
     def attribute(self, attribute_name, db=None, default=None):
-        # type: (str, typing.Optional[CanMatrix], typing.Any) -> typing.Any
         """Get any Frame attribute by its name.
 
         :param str attribute_name: attribute name, can be mandatory (ex: id) or optional (customer) attribute.
@@ -1084,20 +818,9 @@ class Frame(object):
                 newGroup.add_signal(signalId)
 
     def signal_group_by_name(self, name):
-        # type: (str) -> typing.Union[SignalGroup, None]
-        """Get signal group.
-
-        :param str name: group name
-        :return: SignalGroup by name or None if not found.
-        :rtype: SignalGroup
-        """
-        for signalGroup in self.signalGroups:
-            if signalGroup.name == name:
-                return signalGroup
-        return None
+        pass
 
     def add_pdu(self, pdu):
-        # type: (Pdu) -> Pdu
         """
         Add Pdu to Frame.
 
@@ -1108,20 +831,9 @@ class Frame(object):
         return self.pdus[len(self.pdus) - 1]
 
     def pdu_by_name(self, name):
-        # type: (str) -> typing.Union[Pdu, None]
-        """Get PDU.
-
-        :param str name: PDU name
-        :return: PDU by name or None if not found.
-        :rtype: Pdu
-        """
-        for pdu in self.pdus:
-            if pdu.name == name:
-                return pdu
-        return None
+        pass
 
     def pdu_by_id(self, pdu_id):
-        # type: (int) -> typing.Union[Pdu, None]
         """Get PDU.
 
         :param int pdu_id: PDU id
@@ -1134,7 +846,6 @@ class Frame(object):
         return None
 
     def add_signal(self, signal):
-        # type: (Signal) -> Signal
         """
         Add Signal to Frame.
 
@@ -1145,7 +856,6 @@ class Frame(object):
         return self.signals[len(self.signals) - 1]
 
     def add_transmitter(self, transmitter):
-        # type: (str) -> None
         """Add transmitter ECU Name to Frame.
 
         :param str transmitter: transmitter name
@@ -1154,7 +864,6 @@ class Frame(object):
             self.transmitters.append(transmitter)
 
     def del_transmitter(self, transmitter):
-        # type: (str) -> None
         """Delete transmitter ECU Name from Frame.
 
         :param str transmitter: transmitter name
@@ -1163,7 +872,6 @@ class Frame(object):
             self.transmitters.remove(transmitter)
 
     def add_receiver(self, receiver):
-        # type: (str) -> None
         """Add receiver ECU Name to Frame.
 
         :param str receiver: receiver name
@@ -1172,7 +880,6 @@ class Frame(object):
             self.receivers.append(receiver)
 
     def signal_by_name(self, name):
-        # type: (str) -> typing.Union[Signal, None]
         """
         Get signal by name.
 
@@ -1185,21 +892,9 @@ class Frame(object):
         return None
 
     def glob_signals(self, glob_str):
-        # type: (str) -> typing.Sequence[Signal]
-        """Find Frame Signals by given glob pattern.
-
-        :param str glob_str: glob pattern for signal name. See `fnmatch.fnmatchcase`
-        :return: list of Signals by glob pattern.
-        :rtype: list of Signal
-        """
-        return_array = []
-        for signal in self.signals:
-            if fnmatch.fnmatchcase(signal.name, glob_str):
-                return_array.append(signal)
-        return return_array
+        pass
 
     def add_attribute(self, attribute, value):
-        # type: (str, typing.Any) -> None
         """
         Add the attribute with value to customer Frame attribute-list. If Attribute already exits, modify its value.
         :param str attribute: Attribute name
@@ -1213,7 +908,6 @@ class Frame(object):
             self.attributes[attribute] = self.attributes[attribute].strip()
 
     def del_attribute(self, attribute):
-        # type: (str) -> typing.Any
         """
         Remove attribute from customer Frame attribute-list.
 
@@ -1223,7 +917,6 @@ class Frame(object):
             del self.attributes[attribute]
 
     def add_comment(self, comment):
-        # type: (str) -> None
         """
         Set Frame comment.
 
@@ -1232,7 +925,6 @@ class Frame(object):
         self.comment = comment
 
     def calc_dlc(self):
-        # type: () -> None
         """
         Compute minimal Frame DLC (length) based on its Signals
 
@@ -1262,60 +954,10 @@ class Frame(object):
             last_size = max_size
 
     def get_frame_layout(self):
-        # type: () -> typing.Sequence[typing.Sequence[str]]
-        """
-        get layout of frame.
-
-        Represents the bit usage in the frame by means of a list with n items (n bits of frame length).
-        Every item represents one bit and contains a list of signals (object refs) with each signal, occupying that bit.
-        Bits with empty list are unused.
-
-        Example: [[], [], [], [sig1], [sig1], [sig1, sig5], [sig2, sig5], [sig2], []]
-        :return: list of lists with signalnames
-        :rtype: list of lists
-        """
-        little_bits = [[] for _dummy in range((self.size * 8))]  # type: typing.List[typing.List]
-        big_bits = [[] for _dummy in range((self.size * 8))]  # type: typing.List[typing.List]
-        for signal in self.signals:
-            if signal.is_little_endian:
-                least = len(little_bits) - signal.start_bit
-                most = least - signal.size
-                for little_bit_signals in little_bits[most:least]:
-                    little_bit_signals.append(signal)
-
-            else:
-                most = signal.start_bit
-                least = most + signal.size
-                for big_bit_signals in big_bits[most:least]:
-                    big_bit_signals.append(signal)
-
-        little_bits_iter = reversed(tuple(grouper(little_bits, 8)))
-        little_bits = list(itertools.chain(*little_bits_iter))
-
-        return_list = [
-            little + big
-            for little, big in zip(little_bits, big_bits)
-        ]
-
-        return return_list
+        pass
 
     def create_dummy_signals(self):  # type: () -> None
-        """Create big-endian dummy signals for unused bits.
-
-        Names of dummy signals are *_Dummy_<frame.name>_<index>*
-        """
-        bitfield = self.get_frame_layout()
-        startBit = -1
-        sigCount = 0
-        for index, bit_signals in enumerate(bitfield):
-            if bit_signals == [] and startBit == -1:
-                startBit = index
-            if (index == (len(bitfield)-1) or bit_signals != []) and startBit != -1:
-                if index == (len(bitfield)-1):
-                    index = len(bitfield)
-                self.add_signal(Signal("_Dummy_%s_%d" % (self.name, sigCount), size=index - startBit, start_bit=startBit, is_little_endian = False))
-                startBit = -1
-                sigCount += 1
+        pass
 
     def update_receiver(self):  # type: () -> None
         """
@@ -1327,7 +969,6 @@ class Frame(object):
                 self.add_receiver(receiver)
 
     def signals_to_bytes(self, data):
-        # type: (typing.Mapping[str, canmatrix.types.RawValue]) -> bytes
         """Return a byte string containing the values from data packed
         according to the frame format.
 
@@ -1343,7 +984,6 @@ class Frame(object):
                 if isinstance(value, str):
                     value = signal.phys2raw(value)
                     if value is None:
-                        # TODO Error Handling
                         value = 0
                 bits = pack_bitstring(signal.size, signal.is_float, value, signal.is_signed)
 
@@ -1361,7 +1001,6 @@ class Frame(object):
         little_bits = list(itertools.chain(*little_bits_iter))
         bitstring = ''.join(
             next(x for x in (l, b, '0') if x is not None)
-            # l if l != ' ' else (b if b != ' ' else '0')
             for l, b in zip(little_bits, big_bits)
         )
         return bytearray(
@@ -1370,7 +1009,6 @@ class Frame(object):
         )
 
     def encode(self, data=None):
-        # type: (typing.Optional[typing.Mapping[str, typing.Any]]) -> bytes
         """Return a byte string containing the values from data packed
         according to the frame format.
 
@@ -1384,7 +1022,6 @@ class Frame(object):
         elif self.is_pdu_container:
             raise EncodingConatainerPdu  # TODO add encoding
         elif self.is_multiplexed:
-            # search for mulitplexer-signal
             for signal in self.signals:
                 if signal.is_multiplexer:
                     muxSignal = signal
@@ -1392,13 +1029,11 @@ class Frame(object):
                     break
             else:
                 raise MissingMuxSignal
-            # create list of signals which belong to muxgroup
             encodeSignals = [muxSignal.name]
             for signal in self.signals:
                 if signal.mux_val == muxVal or signal.mux_val is None:
                     encodeSignals.append(signal.name)
             newData = dict()
-            # kick out signals, which do not belong to this mux-id
             for signalName in data:
                 if signalName in encodeSignals:
                     newData[signalName] = data[signalName]
@@ -1407,7 +1042,6 @@ class Frame(object):
 
     @staticmethod
     def bytes_to_bitstrings(data):
-        # type: (bytes) -> typing.Tuple[str, str]
         """Return two arrays big and little containing bits of given data (bytearray)
 
         :param data: bytearray of bits (little endian).
@@ -1422,7 +1056,6 @@ class Frame(object):
 
     @staticmethod
     def bitstring_to_signal_list(signals, big, little, size):
-        # type: (typing.Sequence[Signal], str, str, int) -> typing.Sequence[canmatrix.types.RawValue]
         """Return OrderedDictionary with Signal Name: object decodedSignal (flat / without support for multiplexed frames)
 
         :param signals: Iterable of signals (class signal) to decode from frame.
@@ -1468,16 +1101,12 @@ class Frame(object):
             logging.warning(f"Received message 0x{msg_id:08X} with length {rx_length}, expected {self.size}")
 
             if allow_truncated:
-                # pad the data with 0xff to prevent the codec from
-                # raising an exception.
                 data = data.ljust(self.size, b"\xFF")
 
             if allow_exceeded:
-                # trim the payload data to match the expected size
                 data = data[:self.size]
 
             if len(data) != self.size:
-                # return None
                 raise DecodingFrameLength(
                     f"Received message 0x{msg_id:04X} with wrong data size: {rx_length} instead of {self.size}")
 
@@ -1489,18 +1118,15 @@ class Frame(object):
                     'Received message 0x{:08X} without Header_ID or '
                     'Header_DLC signal'.format(self.arbitration_id.id)
                 )
-            # TODO: may be we need to check that ID/DLC signals are contiguous
             header_size = header_id_signal.size + header_dlc_signal.size
             little, big = self.bytes_to_bitstrings(data)
             size = self.size * 8
             return_dict = dict({"pdus": []})
-            # decode signal which are not in PDUs
             signals = [s for s in self.signals if s not in [header_id_signal, header_dlc_signal]]
             if signals:
                 unpacked = self.bitstring_to_signal_list(signals, big, little, size)
                 for s, v in zip(signals, unpacked):
                     return_dict[s.name] = DecodedSignal(v, s)
-            # decode PDUs
             offset = header_id_signal.start_bit
             header_signals = [header_id_signal, header_dlc_signal]
             while (offset + header_size) < size:
@@ -1577,7 +1203,6 @@ class Frame(object):
         return filtered_signals
 
     def decode(self, data):
-        # type: (bytes) -> typing.Mapping[str, typing.Any]
         """Return OrderedDictionary with Signal Name: object decodedSignal (support for multiplexed frames)
         decodes only signals matching to muxgroup
 
@@ -1609,13 +1234,11 @@ class Frame(object):
 
         elif self.is_multiplexed and not self.is_pdu_container:
             decoded_values = dict()
-            # find multiplexer and decode only its value:
 
             for signal in self.signals:
                 if signal.is_multiplexer:
                     muxVal = decoded[signal.name].raw_value
 
-            # find all signals with the identified multiplexer-value
             for signal in self.signals:
                 if signal.mux_val == muxVal or signal.mux_val is None:
                     decoded_values[signal.name] = decoded[signal.name]
@@ -1625,51 +1248,10 @@ class Frame(object):
             return decoded
 
     def _compress_little(self):
-        for signal in self.signals:
-            if not signal.is_little_endian:
-                return
-        gap_found = True
-        while gap_found:
-            gap_found = False
-            layout = self.get_frame_layout()
-            gap_len = None
-            for byte in range(len(layout)//8):
-                for bit in range(7,-1,-1):
-                    bit_nr = byte*8+bit
-                    signal_list = layout[bit_nr]
-                    if signal_list == []:
-                        if gap_len is None:
-                            gap_len = 1
-                        else:
-                            gap_len += 1
-                    else:
-                        if gap_len is not None:
-                            signal = layout[bit_nr][0]
-                            signal.start_bit -= gap_len
-                            gap_found = True
-                            break
-                if gap_found:
-                    break
+        pass
 
     def compress(self):
-        for signal in self.signals:
-            if signal.is_little_endian:
-                return self._compress_little()
-        gap_found = True
-        while gap_found:
-            gap_found = False
-            layout = self.get_frame_layout()
-            free_start = None
-            for bit_nr, signal_list in enumerate(layout):
-                if signal_list == []:
-                    if free_start is None:
-                        free_start = bit_nr
-                else:
-                    if free_start is not None:
-                        signal = layout[bit_nr][0]
-                        signal.start_bit = free_start
-                        gap_found = True
-                        break
+        pass
 
     def multiplex_signals(self):
         """Assign multiplexer to signals. When a multiplexor is in the frame."""
@@ -1690,9 +1272,6 @@ class Frame(object):
 
 
 class Define(object):
-    """
-    Hold the defines and default-values.
-    """
 
     def __init__(self, definition):  # type (str) -> None
         """Initialize Define object.
@@ -1705,17 +1284,8 @@ class Define(object):
         self.defaultValue = None  # type: typing.Any
 
         def safe_convert_str_to_int(inStr):  # type: (str) -> int
-            """Convert string to int safely. Check that it isn't float.
+            pass
 
-            :param str inStr: integer represented as string.
-            :rtype: int
-            """
-            out = int(defaultFloatFactory(inStr))
-            if out != defaultFloatFactory(inStr):
-                logger.warning("Warning, integer was expected but got float: got: {0} using {1}\n".format(inStr, str(out)))
-            return out
-
-        # for any known type:
         if definition[0:3] == 'INT':
             self.type = 'INT'
             min, max = definition[4:].split(' ', 2)
@@ -1775,17 +1345,6 @@ class matrix_class(enum.Enum):
 
 @attr.s(eq=False)
 class CanMatrix(object):
-    """
-    The Can-Matrix-Object
-    attributes (global canmatrix-attributes),
-    ecus (list of ECUs),
-    frames (list of Frames)
-    signal_defines (list of signal-attribute types)
-    frame_defines (list of frame-attribute types)
-    ecu_defines (list of ECU-attribute types)
-    global_defines (list of global attribute types)
-    value_tables (global defined values)
-    """
 
     type = attr.ib(default=matrix_class.CAN)  #type: matrix_class
     attributes = attr.ib(factory=dict)  # type: typing.MutableMapping[str, typing.Any]
@@ -1816,7 +1375,6 @@ class CanMatrix(object):
         self.env_vars[name] = envVarDict
 
     def add_env_attribute(self, env_name, attribute_name, attribute_value):
-        # type: (str, str, typing.Any) -> None
         if env_name in self.env_vars:
             if not "attributes" in self.env_vars[env_name]:
                 self.env_vars[env_name]["attributes"] = dict()
@@ -1824,18 +1382,11 @@ class CanMatrix(object):
 
     @property
     def contains_fd(self):  # type: () -> bool
-        for frame in self.frames:
-            if frame.is_fd:
-                return True
-        return False
+        pass
 
     @property
     def contains_j1939(self):  # type: () -> bool
-        """Check whether the Matrix contains any J1939 Frame."""
-        for frame in self.frames:
-            if frame.is_j1939:
-                return True
-        return False
+        pass
 
     def attribute(self, attributeName, default=None):  # type(str, typing.Any) -> typing.Any
         """Return custom Matrix attribute by name.
@@ -1935,50 +1486,10 @@ class CanMatrix(object):
             self.global_defines[name].set_default(value)
 
     def delete_obsolete_ecus(self):  # type: () -> None
-        """Delete all unused ECUs
-        """
-        used_ecus = [ecu for f in self.frames for ecu in f.transmitters]
-        used_ecus += [ecu for f in self.frames for ecu in f.receivers]
-        used_ecus += [ecu for f in self.frames for s in f.signals for ecu in s.receivers]
-        used_ecus += [ecu for s in self.signals for ecu in s.receivers]
-        ecus_to_delete = [ecu.name for ecu in self.ecus if ecu.name not in used_ecus]
-        for ecu in ecus_to_delete:
-            self.del_ecu(ecu)
+        pass
 
     def delete_obsolete_defines(self):  # type: () -> None
-        """Delete all unused Defines.
-
-        Delete them from frame_defines, ecu_defines and signal_defines.
-        """
-        defines_to_delete = set()  # type: typing.Set[str]
-        for frameDef in self.frame_defines:
-            for frame in self.frames:
-                if frameDef in frame.attributes:
-                    break
-            else:
-                defines_to_delete.add(frameDef)
-        for element in defines_to_delete:
-            del self.frame_defines[element]
-        defines_to_delete = set()
-        for ecu_define in self.ecu_defines:
-            for ecu in self.ecus:
-                if ecu_define in ecu.attributes:
-                    break
-            else:
-                defines_to_delete.add(ecu_define)
-        for element in defines_to_delete:
-            del self.ecu_defines[element]
-
-        defines_to_delete = set()
-        for signal_define in self.signal_defines:
-            for frame in self.frames:
-                for signal in frame.signals:
-                    if signal_define in signal.attributes:
-                        break
-                else:
-                    defines_to_delete.add(signal_define)
-        for element in defines_to_delete:
-            del self.signal_defines[element]
+        pass
 
     def frame_by_id(self, arbitration_id):  # type: (ArbitrationId) -> typing.Union[Frame, None]
         """Get Frame by its arbitration id.
@@ -1993,21 +1504,12 @@ class CanMatrix(object):
             return frame
         for frame in self.frames:
             if frame.arbitration_id == arbitration_id:
-                # found ID while ignoring extended or standard
                 self._frames_dict_id_extend[hash_name] = frame
                 return frame
         return None
 
     def frame_by_header_id(self, header_id):  # type: (HeaderId) -> typing.Union[Frame, None]
-        """Get Frame by its Header id.
-
-        :param HeaderId header_id: Header id as canmatrix.header_id
-        :rtype: Frame or None
-        """
-        for test in self.frames:
-            if test.header_id == header_id:
-                return test
-        return None
+        pass
 
     def get_frame_by_id(self, id: int
                         ) -> typing.Union[Frame, None]:
@@ -2028,8 +1530,6 @@ class CanMatrix(object):
 
         for test in self.frames:
             if test.arbitration_id.pgn == canmatrix.ArbitrationId.from_pgn(pgn).pgn:
-                # canmatrix.ArbitrationId.from_pgn(pgn).pgn instead
-                # of just pgn is needed to do the pf >= 240 check
                 return test
         return None
 
@@ -2045,25 +1545,10 @@ class CanMatrix(object):
         return None
 
     def get_frame_by_name(self, name):  # type: (str) -> typing.Union[Frame, None]
-        """Get Frame by name.
-
-        :param str name: Frame name to search for
-        :rtype: Frame or None
-        """
-
-        return self.frames_dict_name[name]
+        pass
 
     def glob_frames(self, globStr):  # type: (str) -> typing.List[Frame]
-        """Find Frames by given glob pattern.
-
-        :param str globStr: glob pattern to filter Frames. See `fnmatch.fnmatchcase`.
-        :rtype: list of Frame
-        """
-        return_array = []
-        for test in self.frames:
-            if fnmatch.fnmatchcase(test.name, globStr):
-                return_array.append(test)
-        return return_array
+        pass
 
     def ecu_by_name(self, name):  # type: (str) -> typing.Union[Ecu, None]
         """
@@ -2107,12 +1592,7 @@ class CanMatrix(object):
         return self.frames[len(self.frames) - 1]
 
     def remove_frame(self, frame):  # type: (Frame) -> None
-        """Remove the Frame from Matrix.
-
-        :param Frame frame: frame to remove from CAN Matrix
-        """
-        self.frames.remove(frame)
-        self._frames_dict_id_extend = {}
+        pass
 
     def add_signal(self, signal):  # type: (Signal) -> Signal
         """
@@ -2125,37 +1605,16 @@ class CanMatrix(object):
         return self.signals[len(self.signals) - 1]
 
     def remove_signal(self, signal):  # type: (Signal) -> None
-        """Remove the Frame from Matrix.
-
-        :param Signal signal: frame to remove from CAN Matrix
-        """
-        self.signals.remove(signal)
+        pass
 
     def delete_zero_signals(self):  # type: () -> None
-        """Delete all signals with zero bit width from all Frames."""
-        for frame in self.frames:
-            for signal in frame.signals:
-                if 0 == signal.size:
-                    frame.signals.remove(signal)
+        pass
 
     def del_signal_attributes(self, unwanted_attributes):  # type: (typing.Sequence[str]) -> None
-        """Delete Signal attributes from all Signals of all Frames.
-
-        :param list of str unwanted_attributes: List of attributes to remove
-        """
-        for frame in self.frames:
-            for signal in frame.signals:
-                for attrib in unwanted_attributes:
-                    signal.del_attribute(attrib)
+        pass
 
     def del_frame_attributes(self, unwanted_attributes):  # type: (typing.Sequence[str]) -> None
-        """Delete Frame attributes from all Frames.
-
-        :param list of str unwanted_attributes: List of attributes to remove
-        """
-        for frame in self.frames:
-            for attrib in unwanted_attributes:
-                frame.del_attribute(attrib)
+        pass
 
     def recalc_dlc(self, strategy):  # type: (str) -> None
         """Recompute DLC of all Frames.
@@ -2238,23 +1697,7 @@ class CanMatrix(object):
                     self.add_ecu(Ecu(receive_ecu))
 
     def rename_frame(self, frame_or_name, new_name):  # type: (typing.Union[Frame,str], str) -> None
-        """Rename Frame.
-
-        :param Frame or str frame_or_name: Old Frame instance or name or part of the name with '*' at the beginning or the end.
-        :param str new_name: new Frame name, suffix or prefix
-        """
-        old_name = frame_or_name.name if isinstance(frame_or_name, Frame) else frame_or_name
-        for frame in self.frames:
-            if old_name[-1] == '*':
-                old_prefix_len = len(old_name)-1
-                if frame.name[:old_prefix_len] == old_name[:-1]:
-                    frame.name = new_name + frame.name[old_prefix_len:]
-            if old_name[0] == '*':
-                old_suffix_len = len(old_name)-1
-                if frame.name[-old_suffix_len:] == old_name[1:]:
-                    frame.name = frame.name[:-old_suffix_len] + new_name
-            elif frame.name == old_name:
-                frame.name = new_name
+        pass
 
     def del_frame(self, frame_or_name):  # type: (typing.Union[Frame, str]) -> None
         """Delete Frame from Matrix.
@@ -2265,121 +1708,28 @@ class CanMatrix(object):
             self.frames.remove(frame)
 
     def rename_signal(self, signal_or_name, new_name):  # type: (typing.Union[Signal, str], str) -> None
-        """Rename Signal.
-
-        :param Signal or str signal_or_name: Old Signal instance or name or part of the name with '*' at the beginning or the end.
-        :param str new_name: new Signal name, suffix or prefix
-        """
-        old_name = signal_or_name.name if isinstance(signal_or_name, Signal) else signal_or_name
-        for frame in self.frames:
-            if old_name[-1] == '*':
-                old_prefix_len = len(old_name) - 1
-                for signal in frame.signals:
-                    if signal.name[:old_prefix_len] == old_name[:-1]:
-                        signal.name = new_name + signal.name[old_prefix_len:]
-            elif old_name[0] == '*':
-                old_suffix_len = len(old_name) - 1
-                for signal in frame.signals:
-                    if signal.name[-old_suffix_len:] == old_name[1:]:
-                        signal.name = signal.name[:-old_suffix_len] + new_name
-            else:
-                signal_found = frame.signal_by_name(old_name)
-                if signal_found:
-                    signal_found.name = new_name
+        pass
 
     def del_signal(self, signal):  # type: (typing.Union[Signal, str]) -> None
-        """Delete Signal from Matrix and all Frames.
-
-        :param Signal or str signal: Signal instance or glob pattern to be deleted"""
-        if isinstance(signal, Signal):
-            for frame in self.frames:
-                if signal in frame.signals:
-                    frame.signals.remove(signal)
-        else:
-            for frame in self.frames:
-                signal_list = frame.glob_signals(signal)
-                for sig in signal_list:
-                    frame.signals.remove(sig)
+        pass
 
     def add_signal_receiver(self, globFrame, globSignal, ecu):  # type: (str, str, str) -> None
-        """Add Receiver to all Frames and Signals by glob pattern.
-
-        :param str globFrame: glob pattern for Frame name.
-        :param str globSignal: glob pattern for Signal name. Only signals under globFrame are filtered.
-        :param str ecu: Receiver ECU name
-        """
-        frames = self.glob_frames(globFrame)
-        for frame in frames:
-            for signal in frame.glob_signals(globSignal):
-                signal.add_receiver(ecu)
-            frame.update_receiver()
+        pass
 
     def del_signal_receiver(self, globFrame, globSignal, ecu):  # type: (str, str, str) -> None
-        """Delete Receiver from all Frames by glob pattern.
-
-        :param str globFrame: glob pattern for Frame name.
-        :param str globSignal: glob pattern for Signal name. Only signals under globFrame are filtered.
-        :param str ecu: Receiver ECU name
-        """
-        frames = self.glob_frames(globFrame)
-        for frame in frames:
-            for signal in frame.glob_signals(globSignal):
-                signal.del_receiver(ecu)
-            frame.update_receiver()
+        pass
 
     def add_frame_transmitter(self, globFrame, ecu):  # type: (str, str) -> None
-        """Add Transmitter to all Frames by glob pattern.
-
-        :param str globFrame: glob pattern for Frame name.
-        :param str ecu: Receiver ECU name
-        """
-        frames = self.glob_frames(globFrame)
-        for frame in frames:
-            frame.add_transmitter(ecu)
+        pass
 
     def add_frame_receiver(self, globFrame, ecu):  # type: (str, str) -> None
-        """Add Receiver to all Frames by glob pattern.
-
-        :param str globFrame: glob pattern for Frame name.
-        :param str ecu: Receiver ECU name
-        """
-        frames = self.glob_frames(globFrame)
-        for frame in frames:
-            for signal in frame.signals:
-                signal.add_receiver(ecu)
+        pass
 
     def del_frame_transmitter(self, globFrame, ecu):  # type: (str, str) -> None
-        """Delete Transmitter from all Frames by glob pattern.
-
-        :param str globFrame: glob pattern for Frame name.
-        :param str ecu: Receiver ECU name
-        """
-        frames = self.glob_frames(globFrame)
-        for frame in frames:
-            frame.del_transmitter(ecu)
+        pass
 
     def merge(self, mergeArray):  # type: (typing.Sequence[CanMatrix]) -> None
-        """Merge multiple Matrices to this Matrix.
-
-        Try to copy all Frames and all environment variables from source Matrices. Don't make duplicates.
-        Log collisions.
-
-        :param list of Matrix mergeArray: list of source CAN Matrices to be merged to to self.
-        """
-        for dbTemp in mergeArray:  # type: CanMatrix
-            for frame in dbTemp.frames:
-                copyResult = canmatrix.copy.copy_frame(frame.arbitration_id, dbTemp, self)
-                if copyResult is False:
-                    logger.error(
-                        "ID Conflict, could not copy/merge frame " + frame.name + "  %xh " % frame.arbitration_id.id + self.frame_by_id(frame.arbitration_id).name
-                    )
-            for envVar in dbTemp.env_vars:
-                if envVar not in self.env_vars:
-                    self.add_env_var(envVar, dbTemp.env_vars[envVar])
-                else:
-                    logger.error(
-                        "Name Conflict, could not copy/merge EnvVar " + envVar)
-        self._frames_dict_id_extend = {}
+        pass
 
     def set_fd_type(self) -> None:
         """Try to guess and set the CAN type for every frame.
@@ -2405,13 +1755,7 @@ class CanMatrix(object):
         return self.frame_by_id(frame_id).encode(data)
 
     def decode_pycan(self, pycan_msg):
-        """Return OrderedDictionary with Signal Name: object decodedSignal
-
-        :param pycan_msg: python-can message
-        :return: OrderedDictionary
-        """
-        canmatrix_arbitration_id = canmatrix.ArbitrationId(pycan_msg.arbitration_id, extended=pycan_msg.is_extended_id)
-        return self.decode(canmatrix_arbitration_id, pycan_msg.data)
+        pass
 
     def decode(self, frame_id, data):  # type: (ArbitrationId, bytes) -> typing.Mapping[str, typing.Any]
         """Return OrderedDictionary with Signal Name: object decodedSignal

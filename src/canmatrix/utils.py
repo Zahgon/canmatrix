@@ -18,7 +18,6 @@ def quote_aware_space_split(in_line):  # type: (str) -> typing.List[str]
     return shlex.split(in_line.strip())
 
 
-# https://stackoverflow.com/questions/18092354/python-split-string-without-splitting-escaped-character
 def escape_aware_split(string, delimiter):
     if len(delimiter) != 1:
         raise ValueError('Invalid delimiter: ' + delimiter)
@@ -50,7 +49,6 @@ def quote_aware_comma_split(string):  # type: (str) -> typing.List[str]
     fields = []
     quoted = False
     field = ""
-    # Separate string by unquoted commas
     for char in string:
         if char == ',':
             if not quoted:
@@ -62,9 +60,7 @@ def quote_aware_comma_split(string):  # type: (str) -> typing.List[str]
         field += char
     if field:
         fields.append(field)
-    # Remove surrounding whitespace from fields
     fields = [f.strip() for f in fields]
-    # Remove "" that surround entire fields
     for i, f in enumerate(fields):
         if len(f) > 1:
             if f.startswith('"') and f.endswith('"'):
@@ -98,18 +94,7 @@ def guess_value(text_value):  # type: (str) -> str
 
 
 def get_gcd(value1, value2):  # type (int,int) -> (int)
-    """
-    Get greatest common divisor of value1 and value2
-
-    :param value1: int value 1
-    :param value2: int value 2
-    :return: cvt of value 1 and value 2
-    """
-
-    if sys.version_info >= (3, 5):
-        return math.gcd(value1, value2)
-    else:
-        return fractions.gcd(value1, value2)
+    pass
 
 
 def decode_number(value, float_factory):  # type(string) -> (int)

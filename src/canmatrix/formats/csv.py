@@ -1,27 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2013, Eduard Broecker
-# All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without modification, are permitted provided that
-# the following conditions are met:
-#
-#    Redistributions of source code must retain the above copyright notice, this list of conditions and the
-#    following disclaimer.
-#    Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
-#    following disclaimer in the documentation and/or other materials provided with the distribution.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-# PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
-# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
-# OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-# DAMAGE.
 
-#
-# this script exports canmatrix-objects to a CSV file. (Based on xlsx)
-# Author: Martin Hoffmann (m8ddin@gmail.com)
 
 import collections
 import csv
@@ -63,24 +41,17 @@ class CsvRow:
 
     @property
     def as_list(self):  # type: () -> typing.List[str]
-        # Generate list of single cells in the row till highest index (dictionary key)
-        # Empty cells (non-existent keys) are generated as empty string
-        return [self._row_dict[x]
-                for x in range(0, max(self._row_dict) + 1)]
+        pass
 
     def to_csv(self, delimiter=','):  # type: (str) -> str
-        text = delimiter.join(self.as_list)
-        return text.replace('\n', ' ')
+        pass
 
     def __str__(self):  # type: () -> str
         return self.to_csv()
 
 
 def write_ecu_matrix(ecu_name_list, sig, frame, row, col):
-    # type: (typing.Sequence[str], canmatrix.Signal, canmatrix.Frame, CsvRow, int) -> int
-    # iterate over ecus:
     for ecu_name in ecu_name_list:
-        # write "s" "r" "r/s" if signal is sent, received or send and received by ECU
         if ecu_name in sig.receivers and ecu_name in frame.transmitters:
             row[col] = "r/s"
         elif ecu_name in sig.receivers:
@@ -94,7 +65,6 @@ def write_ecu_matrix(ecu_name_list, sig, frame, row, col):
 
 
 def dump(db, file_object, delimiter=',', **options):
-    # type: (canmatrix.CanMatrix, typing.BinaryIO, str, **str) -> None
     head_top = [
         'ID',
         'Frame Name',
@@ -120,22 +90,18 @@ def dump(db, file_object, delimiter=',', **options):
 
     col = 0  # Column counter
 
-    # -- headers start:
     header_row = CsvRow()
 
-    # write first row (header) cols before ECUs:
     for head in head_top:
         header_row.write(col, head)
         col += 1
 
-    # write ECU in first row:
     ecu_name_list = []
     for ecu in db.ecus:
         header_row.write(col, ecu.name)
         ecu_name_list.append(ecu.name)
         col += 1
 
-    # write first row (header) cols after ECUs:
     for head in head_tail:
         header_row.write(col, head)
         col += 1
@@ -149,7 +115,6 @@ def dump(db, file_object, delimiter=',', **options):
         col += 1
 
     csv_table.append(header_row)
-    # -- headers end...
 
     frame_hash = {}
     for frame in db.frames:
@@ -158,14 +123,11 @@ def dump(db, file_object, delimiter=',', **options):
             continue
         frame_hash[int(frame.arbitration_id.id)] = frame
 
-    # set row to first Frame (row = 0 is header)
     row = 1
 
-    # iterate over the frames
     for idx in sorted(frame_hash.keys()):
         frame = frame_hash[idx]
 
-        # sort signals:
         signal_hash = {}
         for sig in frame.signals:
             signal_hash["%02d" % int(sig.get_startbit()) + sig.name] = sig
@@ -175,13 +137,10 @@ def dump(db, file_object, delimiter=',', **options):
             for frameInfo in additional_frame_columns
         ]
 
-        # iterate over signals
         for sig_idx in sorted(signal_hash.keys()):
             sig = signal_hash[sig_idx]
 
-            # value table available?
             if sig.values.__len__() > 0:
-                # iterate over values in value table
                 for val in sorted(sig.values.keys()):
                     signal_row = CsvRow()
                     signal_row += canmatrix.formats.xls_common.get_frame_info(db, frame)
@@ -214,11 +173,8 @@ def dump(db, file_object, delimiter=',', **options):
                         temp = getattr(sig, item, "")
                         signal_row += [temp]
 
-                    # next row
                     row += 1
                     csv_table.append(signal_row)
-                # loop over values ends here
-            # no value table available
             else:
                 signal_row = CsvRow()
                 signal_row += canmatrix.formats.xls_common.get_frame_info(db, frame)
@@ -251,12 +207,8 @@ def dump(db, file_object, delimiter=',', **options):
                     temp = getattr(sig, item, "")
                     signal_row += [temp]
 
-                # next row
                 row += 1
                 csv_table.append(signal_row)
-                # set style to normal - without border
-        # loop over signals ends here
-    # loop over frames ends here
 
     import io
     temp = io.TextIOWrapper(file_object, encoding='UTF-8')
@@ -265,13 +217,6 @@ def dump(db, file_object, delimiter=',', **options):
         writer = csv.writer(temp, delimiter=delimiter)
         for csv_row in csv_table:
             writer.writerow(csv_row.as_list)
-        # else:
-        #    # just print to stdout
-        #    finalTableString = "\n".join(
-        #        [row.toCSV(delimiter) for row in csv_table])
-        #    print(finalTableString)
     finally:
-        # When TextIOWrapper is garbage collected, it closes the raw stream
-        # unless the raw stream is detached first
         temp.detach()
 

@@ -1,27 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2013, Eduard Broecker
-# All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without modification, are permitted provided that
-# the following conditions are met:
-#
-#    Redistributions of source code must retain the above copyright notice, this list of conditions and the
-#    following disclaimer.
-#    Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
-#    following disclaimer in the documentation and/or other materials provided with the distribution.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-# PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
-# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
-# OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-# DAMAGE.
 
-#
-# this script exports sym-files from a canmatrix-object
-# sym-files are the can-matrix-definitions of the Peak Systems Tools
 
 import collections
 import decimal
@@ -39,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 def default_float_factory(value):  # type: (typing.Any) -> decimal.Decimal
-    return decimal.Decimal(value)
+    pass
 
 
 @attr.s
@@ -115,7 +93,6 @@ def create_signal(db, signal):  # type: (canmatrix.CanMatrix, canmatrix.Signal) 
 
     start_bit = signal.get_startbit()
     if not signal.is_little_endian:
-        # Motorola
         output += "%d,%d -m " % (start_bit, signal.size)
     else:
         output += "%d,%d " % (start_bit, signal.size)
@@ -218,10 +195,8 @@ Title=\"{}\"
         if len(frames) == 0:
             continue
 
-        # Frames
         output += "{{{}}}\n\n".format(name)
 
-        # trigger all frames
         for frame in frames:
             name = "[" + frame.name + "]\n"
 
@@ -238,30 +213,24 @@ Title=\"{}\"
             else:
                 id_type += "Type=Standard\n"
 
-            # check if frame has multiplexed signals
             multiplex = 0
             for signal in frame.signals:
                 if signal.multiplex is not None:
                     multiplex = 1
 
             if multiplex == 1:
-                # search for multiplexor in frame:
                 for signal in frame.signals:
                     if signal.multiplex == 'Multiplexor':
                         mux_signal = signal
 
                 first = 0
-                # find all used muxer-values
                 multiplexer_list = set([a.multiplex for a in frame.signals])
-                # ticker all used muxer-values only
                 for i in multiplexer_list:
                     if type(i) != int:
                         continue
                     found = 0
                     mux_out = ""
-                    # ticker all signals
                     for signal in frame.signals:
-                        # if signal is in mux-group i
                         if signal.multiplex == i:
                             mux_out = name
                             if first == 0:
@@ -282,7 +251,6 @@ Title=\"{}\"
                                 )
                                 s = '{:0{}X}h'.format(i, length)
                             if not signal.is_little_endian:
-                                # Motorola
                                 mux_out += " %d,%d %s -m" % (start_bit, mux_signal.size, s)
                             else:
                                 mux_out += " %d,%d %s" % (start_bit, mux_signal.size, s)
@@ -304,7 +272,6 @@ Title=\"{}\"
                         output += mux_out + "\n"
 
             else:
-                # no multiplex signals in frame, just 'normal' signals
                 output += name
                 output += id_type
                 output += "DLC=%d\n" % frame.size
@@ -315,7 +282,6 @@ Title=\"{}\"
                     enum_dict.update(create_enum_from_signal_values(signal))
                 output += "\n"
     enums += '\n'.join(sorted(enum_dict.values()))
-    # write output file
     f.write((enums + '\n').encode(sym_encoding, ignore_encoding_errors))
     f.write(output.encode(sym_encoding, ignore_encoding_errors))
 
@@ -347,7 +313,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
     for line_count, line in enumerate(f, 1):
         try:
             line = line.decode(sym_import_encoding).strip()
-            # ignore empty line:
             if line.__len__() == 0:
                 continue
             if line[0:6] == "Title=":
@@ -355,7 +320,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                 db.add_global_defines("Title", "STRING")
                 db.global_defines['Title'].set_default("canmatrix-Export")
                 db.add_attribute("Title", title)
-            # switch mode:
             if line[0:7] == "{ENUMS}":
                 mode = Mode.enums
                 continue
@@ -370,7 +334,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                 continue
 
             if mode == Mode.glob:
-                # just ignore headers...
                 continue
             elif mode == Mode.enums:
                 line = line.strip()
@@ -398,10 +361,8 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
             elif mode in {Mode.send, Mode.sendReceive, Mode.receive}:
                 if line.startswith('['):
                     multiplexor = None
-                    # found new frame:
                     if frame_name != line.replace('[', '').replace(']', '').replace('"', '').strip():
                         frame_name = line.replace('[', '').replace(']', '').replace('"', '').strip()
-                        # TODO: CAMPid 939921818394902983238
                         if frame is not None:
                             if len(frame.mux_names) > 0:
                                 frame.signal_by_name(
@@ -419,11 +380,9 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                             mode in {Mode.send, Mode.sendReceive}
                         )
 
-                # key value:
                 elif line.startswith('Var') or line.startswith('Mux'):
                     tmp_mux = line[:3]
                     line = line[4:]
-                    # comment = ""
                     index_offset = 1
                     if tmp_mux == "Mux":
                         index_offset = 0
@@ -523,10 +482,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                                 min_value = s[1]
                             elif s[0] == 'ln':
                                 long_name = s[1]
-    #                                               else:
-    #                                                       print switch
-    #                                       else:
-    #                                               print switch
                     if tmp_mux == "Mux":
                         signal = frame.signal_by_name(frame_name + "_MUX")
                         if signal is None:
@@ -535,8 +490,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                                 extras['calc_min_for_none'] = calc_min_for_none
                             if calc_max_for_none is not None:
                                 extras['calc_max_for_none'] = calc_max_for_none
-                            # if float_factory is not None:
-                            #     extras['float_factory'] = float_factory
 
                             signal = canmatrix.Signal(
                                 frame_name + "_MUX",
@@ -556,22 +509,17 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                                 signal.min = float_factory(min_value)
                             if max_value is not None:
                                 signal.max = float_factory(max_value)
-                            # signal.add_comment(comment)
                             if intel is False:
-                                # motorola set/convert start bit
                                 signal.set_startbit(start_bit)
                             frame.add_signal(signal)
                         signal.comments[multiplexor] = comment
 
                     else:
-                        # signal = Signal(sigName, startBit, signalLength, intel, is_signed, factor, offset, min, max, unit, "", multiplexor)
                         extras = {}
                         if calc_min_for_none is not None:
                             extras['calc_min_for_none'] = calc_min_for_none
                         if calc_max_for_none is not None:
                             extras['calc_max_for_none'] = calc_max_for_none
-                        # if float_factory is not None:
-                        #     extras['float_factory'] = float_factory
 
                         signal = canmatrix.Signal(
                             sig_name,
@@ -593,7 +541,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                         if max_value is not None:
                             signal.max = float_factory(max_value)
                         if intel is False:
-                            # motorola set/convert start bit
                             signal.set_startbit(start_bit)
                         if value_table_name is not None:
                             signal.values = db.value_tables[value_table_name]
@@ -601,8 +548,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                         if enumeration is not None:
                             signal.values = db.value_tables[enumeration]
                             signal.enumeration = value_table_name
-                        # signal.add_comment(comment)
-                        # ... (1 / ...) because this somehow made 59.8/0.1 be 598.0 rather than 597.9999999999999
                         if start_value is not None:
                             signal.initial_value = float_factory(start_value)
                         frame.add_signal(signal)
@@ -612,7 +557,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                         signal.add_attribute("HexadecimalOutput", str(True))
                     if display_decimal_places is not None:
                         signal.add_attribute("DisplayDecimalPlaces", display_decimal_places)
-                    # variable processing
                 elif line.startswith('ID'):
                     comment = ""
                     if '//' in line:
@@ -629,10 +573,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
 
                 elif line.startswith('CycleTime'):
                     frame.cycle_time = int(line.split('=')[1].strip())
-                #        else:
-                #                print line
-                # else:
-                #        print "Unrecognized line: " + l + " (%d) " % i
         except Exception as e:
             if not isinstance(e, ParsingError):
                 ParsingError(
@@ -646,7 +586,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
 
             logger.error("Error decoding line %d" % line_count)
             logger.error(line)
-    # TODO: CAMPid 939921818394902983238
     if frame is not None:
         if len(frame.mux_names) > 0:
             frame.signal_by_name(frame.name + "_MUX").values = frame.mux_names

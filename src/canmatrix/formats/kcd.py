@@ -1,28 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2013, Eduard Broecker
-# All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without modification, are permitted provided that
-# the following conditions are met:
-#
-#    Redistributions of source code must retain the above copyright notice, this list of conditions and the
-#    following disclaimer.
-#    Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
-#    following disclaimer in the documentation and/or other materials provided with the distribution.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-# PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
-# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
-# OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-# DAMAGE.
 
-#
-# this script exports kcd-files from a canmatrix-object
-# kcd-files are the can-matrix-definitions of the kayak
-# (http://kayak.2codeornot2code.org/)
 
 import decimal
 import os
@@ -42,11 +19,10 @@ _Element = lxml.etree._Element
 
 
 def default_float_factory(value):  # type: (typing.Any) -> decimal.Decimal
-    return decimal.Decimal(value)
+    pass
 
 
 def create_signal(signal, node_list, type_enums):
-    # type: (canmatrix.Signal, typing.Mapping[str, int], typing.Mapping[str, typing.Sequence[str]]) -> _Element
     xml_signal = lxml.etree.Element(
         'Signal',
         name=signal.name,
@@ -117,7 +93,6 @@ def create_signal(signal, node_list, type_enums):
 
 
 def dump(dbs, f, **_options):
-    # type: (typing.Mapping[str, canmatrix.CanMatrix], typing.IO, **typing.Any) -> None
     signal_type_enums = {}
     cluster = canmatrix.cancluster.CanCluster(dbs)
     for name in cluster:  # type: str
@@ -131,21 +106,17 @@ def dump(dbs, f, **_options):
             enum_literals = enum_str.split('","')
             signal_type_enums[typename] = enum_literals
 
-    # create XML
     root = lxml.etree.Element('NetworkDefinition')  # type: _Element
     root.set("xmlns", "http://kayak.2codeornot2code.org/1.0")
     ns_xsi = "{http://www.w3.org/2001/XMLSchema-instance}"
     root.set(ns_xsi + "schemaLocation", "Definition.xsd")
 
-    # root.append(lxml.etree.Element('Document'))
-    # another child with text
 
     child = lxml.etree.Element('Document')
     child.set("name", "Some Document Name")
     child.text = 'some text'
     root.append(child)
 
-    # Nodes:
     element_id = 1
     node_list = {}  # type: typing.MutableMapping[str, int]
     for ecu in cluster.ecus:
@@ -155,7 +126,6 @@ def dump(dbs, f, **_options):
         element_id += 1
     for name in cluster:
         db = cluster[name]
-        # Bus
         if 'Baudrate' in db.attributes:
             bus = lxml.etree.Element('Bus', baudrate=db.attributes['Baudrate'])
         else:
@@ -197,7 +167,6 @@ def dump(dbs, f, **_options):
             if len(producer) > 0:
                 message.append(producer)
 
-            # check Multiplexor if present:
             value = None
             label_set = None
             multiplexor_elem = None
@@ -220,9 +189,7 @@ def dump(dbs, f, **_options):
                             name=valName.replace('"', ''),
                             value=str(valueVal))
                         label_set.append(label)
-            # multiplexor found
             if multiplexor_elem is not None:
-                # ticker all potential muxgroups
                 for i in range(0, 1 << int(multiplexor_elem.get('length'))):
                     empty = 0
                     muxgroup = lxml.etree.Element('MuxGroup', count=str(i))
@@ -237,7 +204,6 @@ def dump(dbs, f, **_options):
                         multiplexor_elem.append(label_set)
                 message.append(multiplexor_elem)
 
-            # standard-signals:
             for signal in frame.signals:
                 if signal.multiplex is None:
                     sig = create_signal(signal, node_list, signal_type_enums)
@@ -250,7 +216,6 @@ def dump(dbs, f, **_options):
 
 
 def parse_signal(signal, mux, namespace, nodelist, float_factory):
-    # type: (_Element, typing.Any, str, typing.Dict[str, str], typing.Callable) -> canmatrix.Signal
     start_bit = 0
     if 'offset' in signal.attrib:
         start_bit = int(signal.get('offset'))
@@ -339,7 +304,6 @@ def parse_signal(signal, mux, namespace, nodelist, float_factory):
 
 
 def load(f, **options):
-    # type: (typing.IO, **typing.Any) -> typing.Dict[str, canmatrix.CanMatrix]
     float_factory = options.get("float_factory", default_float_factory)  # type: typing.Callable
     dbs = {}  # type: typing.Dict[str, canmatrix.CanMatrix]
     tree = lxml.etree.parse(f)
@@ -361,7 +325,6 @@ def load(f, **options):
 
         for message in messages:
             dlc = None
-            # new_frame = Frame(int(message.get('id'), 16), message.get('name'), 1, None)
             new_frame = canmatrix.Frame(message.get('name'))
 
             if 'triggered' in message.attrib:
@@ -429,7 +392,6 @@ def load(f, **options):
                     new_signal.max = max_value
 
                 if is_little_endian is False:
-                    # motorola/big_endian set/convert startbit
                     new_signal.set_startbit(start_bit)
                 notes = multiplex.findall('./' + namespace + 'Notes')
                 comment = ""

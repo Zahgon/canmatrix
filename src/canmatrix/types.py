@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Contains user defined types for more readable type hinting."""
 import typing
 
 RawValue = typing.Union[int, float]

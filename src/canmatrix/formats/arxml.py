@@ -1,29 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2013, Eduard Broecker
-# All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without modification, are permitted provided that
-# the following conditions are met:
-#
-#    Redistributions of source code must retain the above copyright notice, this list of conditions and the
-#    following disclaimer.
-#    Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
-#    following disclaimer in the documentation and/or other materials provided with the distribution.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-# PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
-# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
-# OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-# DAMAGE.
 
-#
-# this script exports arxml-files from a canmatrix-object
-# arxml-files are the can-matrix-definitions and a lot more in AUTOSAR-Context
-# currently Support for Autosar 3.2 and 4.0-4.3 is planned
-# AUTOSAR 4.2.2 is partial support -> 2024/05/20
 
 import copy
 import decimal
@@ -46,7 +22,6 @@ clusterExporter = 1
 clusterImporter = 1
 
 
-# for typing only
 _Element = lxml.etree._Element
 _MultiplexId = typing.Union[str, int, None]
 _FloatFactory = typing.Callable[[typing.Any], typing.Any]
@@ -59,31 +34,10 @@ class Earxml:
         self.sn_cache = {}
 
     def fill_caches(self, start_element=None, ar_path=""):
-        if start_element is None:
-            start_element = self.root
-            self.path_cache = {}
-        if start_element.tag == self.ns + "SHORT-NAME":
-            self.sn_cache[start_element.getparent()] = start_element.text
-            return start_element.text
-        for sub_element in start_element:
-            text = sub_element.text
-            if text is not None and len(text) > 0 and text.startswith('/'):
-                if text not in self.path_cache:
-                    self.path_cache[text] = []
-                self.path_cache[text].append(sub_element)
-            new_ar_path = self.fill_caches(sub_element, ar_path)
-            if new_ar_path != "":
-                ar_path += '/' + new_ar_path
-                self.xml_element_cache[ar_path] = start_element
-        return ''
+        pass
 
     def open(self, filename):
-        self.tree = lxml.etree.parse(filename)
-        self.root = self.tree.getroot()  # type: _Element
-
-        self.ns = "{" + self.tree.xpath('namespace-uri(.)') + "}"  # type: str
-        self.nsp = self.tree.xpath('namespace-uri(.)')
-        self.fill_caches()
+        pass
 
     def findall(self, xpath, start_element=None):
         if start_element is None:
@@ -97,19 +51,7 @@ class Earxml:
 
     @staticmethod
     def ar_path_to_x_path(ar_path, dest_element=None):
-        # type: (str, typing.Optional[str]) -> str
-        """Get path in translation-dictionary."""
-        ar_path_elements = ar_path.strip('/').split('/')
-        xpath = "."
-
-        for element in ar_path_elements[:-1]:
-            xpath += "//A:SHORT-NAME[text()='" + element + "']/.."
-        if dest_element:
-            xpath += "//A:" + dest_element + "/A:SHORT-NAME[text()='" + ar_path_elements[-1] + "']/.."
-        else:
-            xpath += "//A:SHORT-NAME[text()='" + ar_path_elements[-1] + "']/.."
-
-        return xpath
+        pass
 
     def get_short_name_path_of_element(self, xml_element):
         path = ""
@@ -153,7 +95,6 @@ class Earxml:
             return self.xml_element_cache[shortname_path]
 
     def get_short_name(self, element):
-        # type: (_Element, str) -> str
         """Get element short name."""
         return self.sn_cache.get(element, "")
     
@@ -180,7 +121,6 @@ class Earxml:
         return self.find(name, start_element)
 
     def find_children_by_path(self, from_element, path):
-        # type: (_Element, _Element, str) -> typing.Sequence[_Element]
         path_elements = path.split('/')
         element = from_element
         for element_name in path_elements[:-1]:
@@ -189,7 +129,6 @@ class Earxml:
         return children
 
     def get_element_name(self, parent):
-        # type: (_Element, str) -> str
         """Get element short name."""
         name = self.find('SHORT-NAME', parent)
         if name is not None and name.text is not None:
@@ -197,21 +136,17 @@ class Earxml:
         return ""
 
     def get_child(self, parent, tag_name):
-        # type: (_Element, _Element, str) -> typing.Optional[_Element]
         """Get first sub-child or referenced sub-child with given name."""
-        # logger.debug("get_child: " + tag_name)
         if parent is None:
             return None
         ret = self.find(tag_name, parent)
         if ret is None:  # no direct element - try reference
             reference = self.find(tag_name + '-REF', parent)
             if reference is not None:
-                # ret = self.get_short_name_path(reference.text)
                 raise "use follow_ref!"
         return ret
 
     def get_children(self, parent, tag_name):
-        # type: (_Element, str, str) -> typing.Sequence[_Element]
         if parent is None:
             return []
         ret = self.findall(tag_name, parent)
@@ -223,7 +158,6 @@ class Earxml:
         return ret
 
     def get_element_desc(self, element):
-        # type: (_Element, _DocRoot) -> str
         """Get element description from XML."""
         desc = self.get_child(element, "DESC")
         txt = self.get_child(desc, 'L-2[@L="DE"]')
@@ -237,7 +171,6 @@ class Earxml:
             return ""
 
     def get_ecu_instance(self, element):
-        # type: (_Element) -> typing.Union[_Element, None]
         if element is not None:
             if element.tag.replace(self.ns, "") == "ECU-INSTANCE":
                 return element
@@ -305,7 +238,6 @@ class Earxml:
 
 
 def create_sub_element(parent, element_name, text=None, dest=None):
-    # type: (_Element, str, typing.Optional[str], typing.Optional[str]) -> _Element
     sn = lxml.etree.SubElement(parent, element_name)
     if text is not None:
         sn.text = str(text)
@@ -315,7 +247,6 @@ def create_sub_element(parent, element_name, text=None, dest=None):
 
 
 def get_base_type_of_signal(signal):
-    # type: (canmatrix.Signal) -> typing.Tuple[str, int]
     """Get signal arxml-type and size based on the Signal properties."""
     if signal.is_float:
         if signal.size > 32:
@@ -353,7 +284,6 @@ def get_base_type_of_signal(signal):
 
 
 def dump(dbs, f, **options):
-    # type: (typing.Mapping[str, canmatrix.CanMatrix], typing.IO, **str) -> None
     ar_version = options.get("arVersion", "4.1.0")
 
     for name in dbs:
@@ -384,19 +314,12 @@ def dump(dbs, f, **options):
             pre=xsi)] = 'http://autosar.org/schema/r4.0 AUTOSAR_' + ar_version.replace('.', '-') + '.xsd'
         top_level_packages = create_sub_element(root, 'AR-PACKAGES')
 
-    #
-    # AR-PACKAGE Cluster
-    #
     ar_package = create_sub_element(top_level_packages, 'AR-PACKAGE')
     create_sub_element(ar_package, 'SHORT-NAME', 'Cluster')
     elements = create_sub_element(ar_package, 'ELEMENTS')
 
     for name in dbs:
         db = dbs[name]
-        # if len(name) == 0:
-        #    (path, ext) = os.path.splitext(filename)
-        #    bus_name = path
-        # else:
         if len(name) > 0:
             bus_name = name
         else:
@@ -405,7 +328,6 @@ def dump(dbs, f, **options):
         can_cluster = create_sub_element(elements, 'CAN-CLUSTER')
         create_sub_element(can_cluster, 'SHORT-NAME', bus_name)
         if ar_version[0] == "3":
-            # createSubElement(can_cluster, 'SPEED', '50000')
             physical_channels = create_sub_element(can_cluster, 'PHYSICAL-CHANNELS')
             physical_channel = create_sub_element(physical_channels, 'PHYSICAL-CHANNEL')
             create_sub_element(physical_channel, 'SHORT-NAME', 'CAN')
@@ -512,23 +434,10 @@ def dump(dbs, f, **options):
                     ipdu_triggering,
                     'SHORT-NAME',
                     "IPDUTRIGG_{0}".format(frame.name))
-                # missing: I-PDU-PORT-REFS
                 ipdu_ref = create_sub_element(ipdu_triggering, 'I-PDU-REF', dest='I-SIGNAL-I-PDU',
                                               text="/PDU/PDU_{0}".format(frame.name))
-                # missing: I-SIGNAL-TRIGGERINGS
 
-                # TODO
-                #        ipdu_triggerings = createSubElement(physical_channel, 'PDU-TRIGGERINGS')
-                #        for frame in db.frames:
-                #            ipdu_triggering = createSubElement(ipdu_triggerings, 'PDU-TRIGGERING')
-                #            createSubElement(ipdu_triggering, 'SHORT-NAME', "PDUTRIGG_{0}".format(frame.name))
-                #            ipdu_ref = createSubElement(ipdu_triggering, 'I-PDU-REF')
-                #            ipdu_ref.set('DEST','SIGNAL-I-PDU')
-                #            ipdu_ref.text = "/PDU/PDU_{0}".format(frame.name)
 
-    #
-    # AR-PACKAGE FRAME
-    #
     ar_package = create_sub_element(top_level_packages, 'AR-PACKAGE')
     if ar_version[0] == "3":
         create_sub_element(ar_package, 'SHORT-NAME', 'Frame')
@@ -538,7 +447,6 @@ def dump(dbs, f, **options):
     elements = create_sub_element(ar_package, 'ELEMENTS')
     for name in dbs:
         db = dbs[name]
-        # TODO: reused frames will be paced multiple times in file
         for frame in db.frames:
             if frame.is_complex_multiplexed:
                 continue
@@ -566,9 +474,6 @@ def dump(dbs, f, **options):
             else:
                 pdu_ref.set('DEST', 'I-SIGNAL-I-PDU')
 
-    #
-    # AR-PACKAGE PDU
-    #
     ar_package = create_sub_element(top_level_packages, 'AR-PACKAGE')
     create_sub_element(ar_package, 'SHORT-NAME', 'PDU')
     elements = create_sub_element(ar_package, 'ELEMENTS')
@@ -587,7 +492,6 @@ def dump(dbs, f, **options):
                 create_sub_element(signal_ipdu, 'SHORT-NAME', "PDU_{}".format(frame.name))
                 create_sub_element(signal_ipdu, 'LENGTH', str(frame.size))
 
-            # I-PDU-TIMING-SPECIFICATION
             if ar_version[0] == "3":
                 signal_to_pdu_mappings = create_sub_element(signal_ipdu, 'SIGNAL-TO-PDU-MAPPINGS')
             else:
@@ -625,18 +529,13 @@ def dump(dbs, f, **options):
 
                 create_sub_element(signal_to_pdu_mapping, 'START-POSITION',
                                    str(signal.get_startbit(bit_numbering=1)))
-                # missing: TRANSFER-PROPERTY: PENDING/...
 
             for group in frame.signalGroups:
                 signal_to_pdu_mapping = create_sub_element(signal_to_pdu_mappings, 'I-SIGNAL-TO-I-PDU-MAPPING')
                 create_sub_element(signal_to_pdu_mapping, 'SHORT-NAME', group.name)
                 signal_ref = create_sub_element(signal_to_pdu_mapping, 'SIGNAL-REF',
                                                 text="/ISignal/{}".format(group.name), dest='I-SIGNAL')
-                # TODO: TRANSFER-PROPERTY: PENDING???
 
-    #
-    # AR-PACKAGE ISignal
-    #
     ar_package = create_sub_element(top_level_packages, 'AR-PACKAGE')
     create_sub_element(ar_package, 'SHORT-NAME', 'ISignal')
     elements = create_sub_element(ar_package, 'ELEMENTS')
@@ -683,9 +582,6 @@ def dump(dbs, f, **options):
                 sys_sig_ref = create_sub_element(signal_ele, 'SYSTEM-SIGNAL-REF', text="/Signal/{}".format(group.name),
                                                  dest='SYSTEM-SIGNAL-GROUP')
 
-    #
-    # AR-PACKAGE Signal
-    #
     ar_package = create_sub_element(top_level_packages, 'AR-PACKAGE')
     create_sub_element(ar_package, 'SHORT-NAME', 'Signal')
     elements = create_sub_element(ar_package, 'ELEMENTS')
@@ -711,9 +607,6 @@ def dump(dbs, f, **options):
                     else:
                         data_type_ref.set('DEST', 'INTEGER-TYPE')
                     create_sub_element(signal_ele, 'LENGTH', str(signal.size))
-                    # init_value_ref = create_sub_element(signal_ele, 'INIT-VALUE-REF')
-                    # init_value_ref.set('DEST', 'INTEGER-LITERAL')
-                    # init_value_ref.text = "/CONSTANTS/{}".format(signal.name)
             for group in frame.signalGroups:
                 group_ele = create_sub_element(elements, 'SYSTEM-SIGNAL-GROUP')
                 create_sub_element(group_ele, 'SHORT-NAME', group.name)
@@ -726,9 +619,6 @@ def dump(dbs, f, **options):
                         sys_signal_refs, 'SYSTEM-SIGNAL-REF', dest='SYSTEM-SIGNAL',
                         text="/Signal/{}".format(member.name))
 
-    #
-    # AR-PACKAGE Datatype
-    #
     ar_package = create_sub_element(top_level_packages, 'AR-PACKAGE')
     create_sub_element(ar_package, 'SHORT-NAME', 'DataType')
     elements = create_sub_element(ar_package, 'ELEMENTS')
@@ -791,7 +681,6 @@ def dump(dbs, f, **options):
             for signal in frame.signals:
                 compu_method = create_sub_element(elements, 'COMPU-METHOD')
                 create_sub_element(compu_method, 'SHORT-NAME', signal.name)
-                # missing: UNIT-REF
                 compu_int_to_phys = create_sub_element(
                     compu_method, 'COMPU-INTERNAL-TO-PHYS')
                 compu_scales = create_sub_element(compu_int_to_phys, 'COMPU-SCALES')
@@ -807,8 +696,6 @@ def dump(dbs, f, **options):
                     create_sub_element(compu_const, 'VT', signal.values[value])
                 else:
                     compu_scale = create_sub_element(compu_scales, 'COMPU-SCALE')
-                    # createSubElement(compuScale, 'LOWER-LIMIT', str(#TODO))
-                    # createSubElement(compuScale, 'UPPER-LIMIT', str(#TODO))
                     compu_rationsl_coeff = create_sub_element(compu_scale, 'COMPU-RATIONAL-COEFFS')
                     compu_numerator = create_sub_element(compu_rationsl_coeff, 'COMPU-NUMERATOR')
                     create_sub_element(compu_numerator, 'V', "%g" % signal.offset)
@@ -833,9 +720,6 @@ def dump(dbs, f, **options):
     tx_ipdu_groups = {}  # type: typing.Dict[str, typing.List[str]]
     rx_ipdu_groups = {}  # type: typing.Dict[str, typing.List[str]]
 
-    #
-    # AR-PACKAGE ECU
-    #
     ar_package = create_sub_element(top_level_packages, 'AR-PACKAGE')
     create_sub_element(ar_package, 'SHORT-NAME', 'ECU')
     elements = create_sub_element(ar_package, 'ELEMENTS')
@@ -879,7 +763,6 @@ def dump(dbs, f, **options):
                         tx_ipdu_groups[ecu.name + "_Tx"] = []
                     tx_ipdu_groups[ecu.name + "_Tx"].append(frame.name)
 
-                    # missing I-PDU-PORT
                     for signal in frame.signals:
                         if ar_version[0] == "3":
                             signal_port = create_sub_element(ecu_comm_port_instances, 'SIGNAL-PORT')
@@ -897,7 +780,6 @@ def dump(dbs, f, **options):
                         rx_ipdu_groups[ecu.name + "_Rx"] = []
                     rx_ipdu_groups[ecu.name + "_Rx"].append(frame.name)
 
-                    # missing I-PDU-PORT
                     for signal in frame.signals:
                         if ecu.name in signal.receivers:
                             if ar_version[0] == "3":
@@ -927,9 +809,6 @@ def dump(dbs, f, **options):
                                                              dest="I-SIGNAL-I-PDU-GROUP")
                 asso_ipdu_group_ref.text = "/IPDUGroup/{}_Tx".format(ecu.name)
 
-    #
-    # AR-PACKAGE IPDUGroup
-    #
     ar_package = create_sub_element(top_level_packages, 'AR-PACKAGE')
     create_sub_element(ar_package, 'SHORT-NAME', 'IPDUGroup')
     elements = create_sub_element(ar_package, 'ELEMENTS')
@@ -978,19 +857,14 @@ def dump(dbs, f, **options):
     f.write(lxml.etree.tostring(root, pretty_print=True, xml_declaration=True))
 
 
-###################################
-# read ARXML
-###################################
 
 
 frames_cache = {}  # type: typing.Dict[_Element, canmatrix.Frame]
 
 
 def get_signalgrp_and_signals(sys_signal, sys_signal_array, frame, group_id, ea):
-    # type: (_Element, typing.Sequence[_Element], canmatrix.Frame, int, str) -> None
     members = [ea.get_element_name(signal) for signal in sys_signal_array]
 
-    # get data related to E2E-Protection
     transformer_ele = ea.follow_ref(sys_signal, "TRANSFORMER-REF")
     e2e_properties = None
     if transformer_ele is not None:
@@ -1012,7 +886,6 @@ def get_signalgrp_and_signals(sys_signal, sys_signal_array, frame, group_id, ea)
 
 
 def decode_compu_method(compu_method, ea, float_factory):
-    # type: (_Element, Earxml, _FloatFactory) -> typing.Tuple
     values = {}
     factor = float_factory(1.0)
     offset = float_factory(0)
@@ -1031,10 +904,6 @@ def decode_compu_method(compu_method, ea, float_factory):
             desc = ea.get_element_desc(compu_scale)
         else:
             desc = sl.text
-        #####################################################################################################
-        # Modification to support sourcing the COMPU_METHOD info from the Vector NETWORK-REPRESENTATION-PROPS
-        # keyword definition. 06Jun16
-        #####################################################################################################
 
         if desc is None or len(desc) == 0:
             vt = ea.get_sub_by_name(compu_scale, 'VT')
@@ -1045,11 +914,8 @@ def decode_compu_method(compu_method, ea, float_factory):
 
         if rational is None and ll is not None and desc is not None and \
             canmatrix.utils.decode_number(ul.text,float_factory) == canmatrix.utils.decode_number(ll.text, float_factory):
-            #####################################################################################################
-            #####################################################################################################
             values[ll.text] = desc
 
-        # scale_desc = ea.get_element_desc(compu_scale)
         if rational is not None:
             numerator_parent = ea.get_child(rational, "COMPU-NUMERATOR")
             numerator = ea.get_children(numerator_parent, "V")
@@ -1066,7 +932,6 @@ def decode_compu_method(compu_method, ea, float_factory):
                 offset = float_factory(0)
         else:
             const = ea.get_child(compu_scale, "COMPU-CONST")
-            # add value
             if const is None:
                 logger.warning("Unknown Compu-Method: at sourceline %d ", compu_method.sourceline)
     return values, factor, offset, unit, const
@@ -1105,7 +970,6 @@ def ar_byteorder_is_little(in_string):
 
 
 def get_signals(signal_array, frame, ea, multiplex_id, float_factory, bit_offset=0):
-    # type: (typing.Sequence[_Element], typing.Union[canmatrix.Frame, canmatrix.Pdu], Earxml, int, typing.Callable, int) -> None
     """Add signals from xml to the Frame."""
 
     group_id = 1
@@ -1116,7 +980,6 @@ def get_signals(signal_array, frame, ea, multiplex_id, float_factory, bit_offset
         motorola = ea.get_child(signal, "PACKING-BYTE-ORDER")
         start_bit = ea.get_child(signal, "START-POSITION")
 
-        # To Get Update Bit
         ub_start_bit = ea.get_child(signal, "UPDATE-INDICATION-BIT-POSITION")
         
         isignal = ea.follow_ref(signal, "SIGNAL-REF")
@@ -1204,7 +1067,6 @@ def get_signals(signal_array, frame, ea, multiplex_id, float_factory, bit_offset
                 if base_type is None:
                     base_type = ea.follow_ref(test_signal, "BASE-TYPE-REF")
 
-            # Only get min/max values of the internal
             lowers = ea.get_children(data_constr, "INTERNAL-CONSTRS/LOWER-LIMIT")
             if not lowers:
                 lower = None
@@ -1242,7 +1104,6 @@ def get_signals(signal_array, frame, ea, multiplex_id, float_factory, bit_offset
             if encoding is not None and encoding.text == "IEEE754":
                 is_float = True
         if compu_method is None:
-            #logger.debug('No Compmethod found!! - try alternate scheme 1.')
             networkrep = ea.get_child(isignal, "NETWORK-REPRESENTATION-PROPS")
             data_def_props_var = ea.get_child(networkrep, "SW-DATA-DEF-PROPS-VARIANTS")
             data_def_props_cond = ea.get_child(data_def_props_var, "SW-DATA-DEF-PROPS-CONDITIONAL")
@@ -1255,14 +1116,10 @@ def get_signals(signal_array, frame, ea, multiplex_id, float_factory, bit_offset
         if compu_method is None:
             logger.error('No valid compu method found for isignal/systemsignal {}/{} - check ARXML file!!'
                          .format(ea.get_short_name(isignal), ea.get_short_name(system_signal)))
-        #####################################################################################################
-        # no found compu-method fuzzy search in systemsignal:
-        #####################################################################################################
         if compu_method is None:
             logger.debug('No Compmethod found!! - fuzzy search in syssignal.')
             compu_method = ea.follow_ref(system_signal, "COMPU-METHOD-REF")
 
-        # decode compuMethod:
         (values, factor, offset, unit_elem, const) = decode_compu_method(compu_method, ea, float_factory)
 
         if signal_min is not None:
@@ -1286,9 +1143,6 @@ def get_signals(signal_array, frame, ea, multiplex_id, float_factory, bit_offset
 
         if unit_elem is not None:
             longname = ea.get_child(unit_elem, "LONG-NAME")
-            #####################################################################################################
-            # Modification to support obtaining the Signals Unit by DISPLAY-NAME. 07June16
-            #####################################################################################################
             display_name = None
             try:
                 display_name = ea.get_child(unit_elem, "DISPLAY-NAME")
@@ -1346,7 +1200,6 @@ def get_signals(signal_array, frame, ea, multiplex_id, float_factory, bit_offset
                 new_signal.max = signal_max
 
             if not new_signal.is_little_endian:
-                # startbit of motorola coded signals are MSB in arxml
                 new_signal.set_startbit(int(start_bit.text, 0) + bit_offset, bitNumbering=1)
 
             communication_direction = ea.selector(isignal, "<I-SIGNAL-TRIGGERING>I-SIGNAL-PORT-REF/COMMUNICATION-DIRECTION")
@@ -1421,11 +1274,6 @@ def get_frame_from_multiplexed_ipdu(pdu, target_frame, multiplex_translation, ea
         multiplex_translation[ea.get_element_name(ipdu)] = ea.get_element_name(pdu)
 
     dynamic_part = ea.get_child(pdu, "DYNAMIC-PART")
-    #               segmentPositions = arGetChild(dynamic_part, "SEGMENT-POSITIONS", arDict, ns)
-    #               segmentPosition = arGetChild(segmentPositions, "SEGMENT-POSITION", arDict, ns)
-    #               byteOrder = arGetChild(segmentPosition, "SEGMENT-BYTE-ORDER", arDict, ns)
-    #               segLength = arGetChild(segmentPosition, "SEGMENT-LENGTH", arDict, ns)
-    #               segPos = arGetChild(segmentPosition, "SEGMENT-POSITION", arDict, ns)
     dynamic_part_alternatives = ea.get_child(dynamic_part, "DYNAMIC-PART-ALTERNATIVES")
     dynamic_part_alternative_list = ea.get_children(dynamic_part_alternatives, "DYNAMIC-PART-ALTERNATIVE")
     for alternative in dynamic_part_alternative_list:
@@ -1440,7 +1288,6 @@ def get_frame_from_multiplexed_ipdu(pdu, target_frame, multiplex_translation, ea
 
 
 def containters_are_little_endian(ea):
-    # type: (Earxml) -> bool
     container_i_pdu_header_byte_orders = ea.findall("CONTAINER-I-PDU-HEADER-BYTE-ORDER")
     if len(container_i_pdu_header_byte_orders) > 0:
         return ar_byteorder_is_little(container_i_pdu_header_byte_orders[0].text)
@@ -1495,7 +1342,6 @@ def get_frame_from_container_ipdu(pdu, target_frame, ea, float_factory, headers_
             elif header_type == "LONG-HEADER":
                 header_id = ea.get_child(ipdu, "HEADER-ID-LONG-HEADER").text
             else:
-                # none type
                 header_id = None
         except AttributeError:
             header_id = None
@@ -1570,7 +1416,6 @@ def store_frame_timings(target_frame, cyclic_timing, event_timing, minimum_delay
 
 
 def get_frame(frame_triggering, ea, multiplex_translation, float_factory, headers_are_littleendian):
-    # type: (_Element, Earxml, dict, typing.Callable, bool) -> typing.Union[canmatrix.Frame, None]
     global frames_cache
 
     arb_id = ea.get_child(frame_triggering, "IDENTIFIER")
@@ -1587,12 +1432,8 @@ def get_frame(frame_triggering, ea, multiplex_translation, float_factory, header
         if frame_elem in frames_cache:
             return copy.deepcopy(frames_cache[frame_elem])
         dlc_elem = ea.get_child(frame_elem, "FRAME-LENGTH")
-        # pdu_mapping = ea.get_child(frame_elem, "PDU-TO-FRAME-MAPPING")
-        # pdu = ea.follow_ref(pdu_mapping, "PDU-REF")  # SIGNAL-I-PDU
         pdu = ea.follow_ref(frame_elem, "PDU-REF")  # SIGNAL-I-PDU
 
-        # pdu_name = ea.get_element_name(pdu)
-        # target_pdu = canmatrix.Pdu(name=pdu_name)
 
         secOC_properties = None
         if pdu is not None and 'SECURED-I-PDU' in pdu.tag:
@@ -1627,7 +1468,6 @@ def get_frame(frame_triggering, ea, multiplex_translation, float_factory, header
             ipdu_length = ea.get_child(pdu, "LENGTH").text
 
         new_frame = canmatrix.Frame(ea.get_element_name(frame_elem), size=int(dlc_elem.text, 0), secOC_properties=secOC_properties)
-        # new_frame.add_pdu(target_pdu)
 
         if secOC_properties is not None:
             if freshness_tx_length is not None and int(freshness_tx_length, 0) > 0:
@@ -1658,7 +1498,6 @@ def get_frame(frame_triggering, ea, multiplex_translation, float_factory, header
         if comment is not None:
             new_frame.add_comment(comment)
     else:
-        # without frameinfo take short-name of frametriggering and dlc = 8
         logger.debug("Frame-Trigger %s has no FRAME-REF", frame_trig_name_elem.text)
         pdu = ea.selector(frame_triggering, ">I-PDU-TRIGGERING-REF>I-PDU-REF") # AR4.2
         if len(pdu) == 0:
@@ -1727,10 +1566,8 @@ def get_frame(frame_triggering, ea, multiplex_translation, float_factory, header
             if pdu_sig_mapping:
                 get_signals(pdu_sig_mapping, new_frame, ea, None, float_factory)
             else:
-                # Seen some pdu_sig_mapping being [] and not None with some arxml 4.2
                 update_frame_with_pdu_triggerings(new_frame, ea, frame_triggering, float_factory)
     else:
-        # AR 4.2
         update_frame_with_pdu_triggerings(
             new_frame, ea, frame_triggering, float_factory)
 
@@ -1748,7 +1585,6 @@ def get_frame(frame_triggering, ea, multiplex_translation, float_factory, header
 
 
 def update_frame_with_pdu_triggerings(frame, ea, frame_triggering, float_factory):
-    # type: (canmatrix.Frame, Earxml, _Element, typing.Callable) -> None
     """Update frame with signals from PDU Triggerings."""
     pdu_trigs = ea.follow_all_ref(frame_triggering, "PDU-TRIGGERINGS-REF")
     if pdu_trigs is not None:
@@ -1767,22 +1603,16 @@ def update_frame_with_pdu_triggerings(frame, ea, frame_triggering, float_factory
                     ea.get_element_name(ipdus)
                 )
 
-            # signal_to_pdu_map = get_children(signal_to_pdu_maps, "I-SIGNAL-TO-I-PDU-MAPPING", arDict, ns)
             get_signals(signal_to_pdu_maps, frame, ea, None, float_factory)  # todo BUG expects list, not item
     else:
         logger.debug("Frame %s (assuming AR4.2) no PDU-TRIGGERINGS found", frame.name)
 
 
 def process_ecu(ecu_elem, ea):
-    # type: (_Element, Earxml) -> canmatrix.Ecu
     connectors = ea.get_child(ecu_elem, "CONNECTORS")
-    # diag_address = ea.get_child(ecu_elem, "DIAGNOSTIC-ADDRESS")
-    # diag_response = ea.get_child(ecu_elem, "RESPONSE-ADDRESSS")
-    # TODO: use diag_address for frame-classification
     comm_connector = ea.get_child(connectors, "COMMUNICATION-CONNECTOR")
     if comm_connector is None:
         comm_connector = ea.get_child(connectors, "CAN-COMMUNICATION-CONNECTOR")
-    # frames = ea.find_children_by_path(comm_connector, "ECU-COMM-PORT-INSTANCES/FRAME-PORT")
     nm_address = ea.get_child(comm_connector, "NM-ADDRESS")
     new_ecu = canmatrix.Ecu(ea.get_element_name(ecu_elem))
     if nm_address is not None:
@@ -1799,16 +1629,11 @@ def process_ecu(ecu_elem, ea):
 
 
 def ecuc_extract_signal(signal_node, ea):
-    # type: (_Element, str) -> canmatrix.Signal
     """Extract signal from ECUc file."""
     attributes = ea.findall("DEFINITION-REF", signal_node)  # type: typing.Sequence[_Element]
     start_bit = None
     size = 0
     is_little = False
-    # endianness = None
-    # init_value = 0
-    # signal_type = None
-    # timeout = 0
     for attribute in attributes:
         if attribute.text.endswith("ComBitPosition"):
             start_bit = int(attribute.getparent().find(".//" + ea.ns + "VALUE").text, 0)
@@ -1828,7 +1653,6 @@ def ecuc_extract_signal(signal_node, ea):
 
 
 def extract_cm_from_ecuc(com_module, ea):
-    # type: (_Element, Earxml) -> typing.Dict[str, canmatrix.CanMatrix]
     db = canmatrix.CanMatrix()
     definitions = ea.findall("DEFINITION-REF", com_module)
     for definition in definitions:
@@ -1882,7 +1706,6 @@ def decode_ethernet_helper(ea, float_factory):
             found_matrixes[channel_name] = db
 
             for socket_connection_bundle in ea.findall("SOCKET-CONNECTION-BUNDLE", pc):
-                # Get Server Endpoint Info
                 server_port_ref = ea.follow_ref(socket_connection_bundle, "SERVER-PORT-REF")
                 server_port = ea.find("PORT-NUMBER", server_port_ref)
                 
@@ -1890,7 +1713,6 @@ def decode_ethernet_helper(ea, float_factory):
                 server_endpoint_ref = ea.follow_ref(server_app_endpoint, "NETWORK-ENDPOINT-REF")
                 server_ipv4 = ea.find("IPV-4-ADDRESS", server_endpoint_ref)
 
-                # Get Client Endpoint Info
                 socket_connections = ea.get_children(socket_connection_bundle, "SOCKET-CONNECTION")
                 for socket_connection in socket_connections:
                     client_port_ref = ea.follow_ref(socket_connection, "CLIENT-PORT-REF")
@@ -1912,7 +1734,6 @@ def decode_ethernet_helper(ea, float_factory):
                         header_id = ea.get_child(scii, "HEADER-ID")
                         ipdu_triggering = ea.follow_ref(scii, "PDU-TRIGGERING-REF")
 
-                        # Maybe Here can use a more efficent way
                         ipdu_receivers_refs = ea.get_children(ipdu_triggering, "I-PDU-PORT-REFS")
                         ipdu_receivers = [ea.follow_ref(receiver, "I-PDU-PORT-REF") for receiver in ipdu_receivers_refs]
                         for receiver in ipdu_receivers:
@@ -1924,14 +1745,11 @@ def decode_ethernet_helper(ea, float_factory):
                                 else:
                                     ecu = process_ecu(ecu_elem, ea)
                                     nodes[ecu_elem] = ecu
-                                # db.add_ecu(ecu)
 
                         ipdu = ea.follow_ref(ipdu_triggering, "I-PDU-REF")
 
-                        # Size
                         ipdu_length = int(ea.get_child(ipdu, "LENGTH").text, 0)
                         
-                        # Cycle-Time
                         timing_spec = ea.get_child(ipdu, "I-PDU-TIMING-SPECIFICATION")
                         if timing_spec is None:
                             timing_spec = ea.get_child(ipdu, "I-PDU-TIMING-SPECIFICATIONS")
@@ -1942,17 +1760,6 @@ def decode_ethernet_helper(ea, float_factory):
                         if value is not None:
                             cycle_time = int(float_factory(value.text) * 1000)
                         
-                        # print(ipdu.tag)
-                        # if ipdu is not None and 'SECURED-I-PDU' in ipdu.tag:
-                        #     print("get IN?")
-                        #     payload = ea.follow_ref(ipdu, "PAYLOAD-REF")
-                        #     if payload is None:
-                        #         logger.error("SecuredIPdu %r is missing Payload", ea.get_short_name(ipdu))
-                        #         continue
-                        #     ipdu = ea.follow_ref(payload, "I-PDU-REF")
-                        #     if ipdu is None:
-                        #         logger.error("PduTriggering %r is missing IPdu", ea.get_short_name(payload))
-                        #         continue
 
                         ipdu_name = ea.get_element_name(ipdu)
                         logger.info("ETH PDU " + ipdu_name + " found")
@@ -1966,7 +1773,6 @@ def decode_ethernet_helper(ea, float_factory):
                             except:
                                 pass
 
-                        # In Case Neither transmitter Nor receiver
                         if comm_direction.text == "OUT":
                             target_frame.add_transmitter(ecu.name)
                         elif comm_direction.text == "IN":
@@ -1977,7 +1783,6 @@ def decode_ethernet_helper(ea, float_factory):
                         pdu_sig_mapping = ea.findall("I-SIGNAL-TO-I-PDU-MAPPING", ipdu)
 
                         get_signals(pdu_sig_mapping, target_frame, ea, None, float_factory)
-                        # target_frame.update_receiver() # It will make transmitter and receiver worse
                         db.add_frame(target_frame)
                         
     return found_matrixes
@@ -2040,7 +1845,6 @@ def decode_can_helper(ea, float_factory, ignore_cluster_info):
 
     for cc in ccs:  # type: _Element
         db = canmatrix.CanMatrix()
-        # Defines not jet imported...
         db.add_ecu_defines("NWM-Stationsadresse", 'HEX 0 63')
         db.add_ecu_defines("NWM-Knoten", 'ENUM  "nein","ja"')
         db.add_signal_defines("LongName", 'STRING')
@@ -2096,7 +1900,6 @@ def decode_can_helper(ea, float_factory, ignore_cluster_info):
                             ecu = process_ecu(ecu_elem, ea)
                             nodes[ecu_elem] = ecu
 
-                        # In Case Neither transmitter Nor receiver
                         if comm_direction.text == "OUT":
                             frame.add_transmitter(ecu.name)
                         elif comm_direction.text == "IN":
@@ -2117,14 +1920,12 @@ def decode_can_helper(ea, float_factory, ignore_cluster_info):
                     sig_value_hash[sig.name] = 0
             frame_data = frame.encode(sig_value_hash)
             frame.add_attribute("GenMsgStartValue", "".join(["%02x" % x for x in frame_data]))
-            # frame.update_receiver()
         found_matrixes[bus_name] = db
 
     return found_matrixes
 
 
 def get_frames_nb(ea):
-    # type (Earxml) -> int
     frames = ea.findall('CAN-FRAME')  # AR4.2
     if frames is None:
         frames = ea.findall('FRAME')  # AR4.1
@@ -2134,7 +1935,6 @@ def get_frames_nb(ea):
 
 
 def get_can_trigger_nb(ea):
-    # type (Earxml) -> int
     can_triggers = ea.findall('CAN-FRAME-TRIGGERING')
     if can_triggers is None:
         return 0
@@ -2142,7 +1942,6 @@ def get_can_trigger_nb(ea):
 
 
 def get_sig_pdu_map_nb(ea):
-    # type (Earxml) -> int
     sig_pdu_map = ea.findall('SIGNAL-TO-PDU-MAPPINGS')
     if sig_pdu_map is None:
         return 0
@@ -2150,7 +1949,6 @@ def get_sig_pdu_map_nb(ea):
 
 
 def get_sig_ipdu_nb(ea):
-    # type (Earxml) -> int
     sig_ipdu = ea.findall('I-SIGNAL-TO-I-PDU-MAPPING')
     if sig_ipdu is None:
         return 0
@@ -2158,7 +1956,6 @@ def get_sig_ipdu_nb(ea):
 
 
 def load(file, **options):
-    # type: (typing.IO, **typing.Any) -> typing.Dict[str, canmatrix.CanMatrix]
 
     global frames_cache
     frames_cache = {}

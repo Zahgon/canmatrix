@@ -45,7 +45,7 @@ def get_data_type_name(data_type_code):
     return  datatype_mapping[data_type_code][0]
     
 def format_index(index, subindex):
-    return f"Index: 0x{index:04X}{subindex:02X}"
+    pass
 
 def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatrix
     eds_import_encoding = options.get("edsImportEncoding", 'iso-8859-1')
@@ -200,11 +200,9 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
             if comm_index not in od or map_index not in od:
                 continue
 
-            # Retrieve the COB-ID
             comm_param = od[comm_index] #od.get(comm_index)
             cob_id_entry = comm_param.get(1) if comm_param else None
             if not cob_id_entry or cob_id_entry.default is None:
-            # print(f"  Warning: No valid COB-ID found for {pdo_type} PDO at index 0x{comm_index:04X}. Skipping.")
                 continue
             cob_id = cob_id_entry.default & 0x7FF
             pdo_name = name_cleanup(od[comm_index].name)
@@ -214,26 +212,21 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
             db.add_frame(frame)
             mapping_param = od.get(map_index)
             if not mapping_param:
-    #            print(f"  Warning: No mapping parameter found for {pdo_type} PDO at index 0x{map_index:04X}.")
                 continue
             num_entries = mapping_param[0].default if 0 in mapping_param else 0
             current_bit_start = 0
             for subindex in range(1, num_entries + 1):
                 mapping_entry = mapping_param.get(subindex)
                 if not mapping_entry or mapping_entry.default is None:
-                    #print(f"  Warning: Subindex {subindex} missing for mapping parameter at 0x{map_index:04X}.")
                     continue
 
-                # Decode the mapping entry
                 mapping_value = mapping_entry.default
                 obj_index = (mapping_value >> 16) & 0xFFFF
                 obj_subindex = (mapping_value >> 8) & 0xFF
                 bit_length = mapping_value & 0xFF
 
-                # Fetch the mapped object
                 mapped_obj = od.get_variable(obj_index, obj_subindex)
                 if not mapped_obj:
-                    #print(f"  Warning: Could not find object at Index: 0x{obj_index:04X}, Subindex: {obj_subindex}.")
                     current_bit_start += bit_length
                     continue
                 signal_name = name_cleanup(mapped_obj.name)

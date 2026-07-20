@@ -12,16 +12,7 @@ class OdxReader:
         self.id_links = {}
 
     def open(self, file):
-        self.tree = etree.parse(file)
-        self.root = self.tree.getroot()
-        self.ns = "{" + self.tree.xpath('namespace-uri(.)') + "}"  # type: str
-        self.nsp = self.tree.xpath('namespace-uri(.)')
-
-        for element in self.findall("*"):
-            if "ID" in element.attrib:
-                self.id_links[element.attrib["ID"]] = element
-
-        return
+        pass
 
     def findall(self, xpath, root=None):
         if root is None:
@@ -39,45 +30,7 @@ class OdxReader:
 
 
 def read_param(eo, param, start_byte_pos=0):
-    return_data = {}
-    short_name = eo.get_short_name(param)
-    byte_pos = eo.find("BYTE-POSITION", param)
-    bit_pos = eo.find("BIT-POSITION", param)
-    coded_value = eo.find("CODED-VALUE", param)
-    bit_length = eo.find("BIT-LENGTH", param)
-    dop_ref = eo.find("DOP-REF", param)
-    if dop_ref is not None and eo.id_links[dop_ref.attrib["ID-REF"]].tag != "DATA-OBJECT-PROP":
-        # TODO
-        struct_ref = dop_ref.attrib["ID-REF"]
-        target = eo.id_links[struct_ref]
-
-
-        if target.tag == "STRUCTURE":
-            for param in eo.findall("PARAM", target):
-                print(byte_pos.text, end=" ")
-                return_data.update(read_param(eo, param, start_byte_pos+int(byte_pos.text)))
-            print()
- #       else:
- #           print("-")
-#        print(eo.id_links[struct_ref])
-
-    try:
-        value = int(coded_value.text)
-    except:
-        value = None
-    try:
-        bit_length = int(bit_length.text)
-    except:
-        bit_length = 8
-
-    byte_pos = int(byte_pos.text)
-    try:
-        bit_pos = int(bit_pos.text)
-    except:
-        bit_pos = 0
-
-    return_data.update({short_name: [value, bit_length, byte_pos, bit_pos]})
-    return return_data
+    pass
 
 
 def find_param(eo, request, param_type):
@@ -96,7 +49,6 @@ def decode_compumethod(eo, compu_method, category):
             ll = eo.find("LOWER-LIMIT", compu_scale)
             compu_info["table"][ll.text] = vt.text
     elif category =="LINEAR":
-        # num0 + num1*x/denum
         compu_info["type"] = "LINEAR"
         numerators = eo.findall("COMPU-NUMERATOR/V", compu_method)
         offset = numerators[0].text
@@ -155,7 +107,6 @@ def get_struct(eo, struct_name, offset_bit=0):
                     unit_element = eo.id_links[unit_ref.attrib["ID-REF"]]
                     display_name_element = eo.find("DISPLAY-NAME", unit_element)
                     data_dict["_members"][param_name]["unit"] = display_name_element.text
-                # ignore type for now...
             else:
                 data_dict["_members"][param_name] = get_struct(eo, ref.attrib["ID-REF"], start_bit)
     return data_dict
@@ -199,7 +150,6 @@ def flatten_did_info(did_info):
         if "compu_method" in did_info:
             pass
         return {did_info["name"]: did_info}
-        #todo
     else:
         for var in did_info:
             flattened_info.update(flatten_did_info(did_info[var]))
@@ -221,9 +171,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
     db = canmatrix.canmatrix.CanMatrix()
     eo = OdxReader()
     eo.open(f)
-# 22, 2E write by id, 2f, InputOutputControlByIdent, 31 Routine Control,
-    # functional_canid_container = eo.root.xpath("//COMPARAM-REF[@ID-REF='COMPARAM-SPEC.UDS_CPS.COMPARAM.FunctionalRequestCANID']")
-    ### request
     pyhs_canid_container = eo.root.xpath("//COMPARAM-REF[@ID-REF='COMPARAM-SPEC.UDS_CPS.COMPARAM.PhysicalRequestCANID']")
     if len(pyhs_canid_container) > 0:
         value = eo.find("VALUE", pyhs_canid_container[0])
@@ -239,7 +186,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
         tx_frame.add_signal(service_id)
         service_id.multiplex = 'Multiplexor'
     else:
-#        info_struct = info_struct[decode_service]
         service_id = canmatrix.canmatrix.Signal("service_{:x}_muxer".format(decode_service), start_bit=8, size=24)
         tx_frame.add_signal(service_id)
         service_id.multiplex = 'Multiplexor'
@@ -249,18 +195,13 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
     for mux_val in info_struct:
         request_id_signal = canmatrix.canmatrix.Signal(info_struct[mux_val]["name"], start_bit=32, multiplex=mux_val)
         request_id_signal.size = info_struct[mux_val]["bit_length"]
-   #     for value in info_struct[mux_val]:
-   #         request_id_signal.add_values(value, info_struct[mux_val][value]["name"])
-   #         request_id_signal.size = info_struct[mux_val][value]["bit_length"]
         if request_id_signal.size > 0:
             tx_frame.add_signal(request_id_signal)
 
     db.add_frame(tx_frame)
 
 
-    ### response
     info_struct = get_odx_info(eo, "POS-RESPONSE" )
-#    info_struct.update(get_odx_info(eo, "NEG-RESPONSE"))
 
     pyhs_canid_container = eo.root.xpath("//COMPARAM-REF[@ID-REF='COMPARAM-SPEC.UDS_CPS.COMPARAM.PhysicalResponseCANID']")
     if len(pyhs_canid_container) > 0:

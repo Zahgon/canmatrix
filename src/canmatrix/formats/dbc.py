@@ -1,27 +1,5 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2013, Eduard Broecker
-# All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without modification, are permitted provided that
-# the following conditions are met:
-#
-#    Redistributions of source code must retain the above copyright notice, this list of conditions and the
-#    following disclaimer.
-#    Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
-#    following disclaimer in the documentation and/or other materials provided with the distribution.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
-# WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-# PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
-# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
-# OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-# DAMAGE.
 
-#
-# this script exports dbc-files from a canmatrix-object
-# dbc-files are the can-matrix-definitions of the CANoe (Vector Informatic)
 
 import collections
 import copy
@@ -38,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def default_float_factory(value):  # type: (typing.Any) -> decimal.Decimal
-    return decimal.Decimal(value)
+    pass
 
 
 def normalize_name(name, whitespace_replacement):  # type: (str, str) -> str
@@ -63,7 +41,6 @@ def format_float(f):  # type: (typing.Any) -> str
 
 
 def check_define(define):  # type: (canmatrix.Define) -> None
-    # check if define is compatible with dbc. else replace by STRING
     if define.type not in ["ENUM", "STRING", "INT", "HEX", "FLOAT"]:
         logger.warning("dbc export of attribute type %s not supported; replaced by STRING", define.type)
         define.definition = "STRING"
@@ -71,7 +48,6 @@ def check_define(define):  # type: (canmatrix.Define) -> None
 
 
 def create_define(data_type, define, define_type, defaults):
-    # type: (str, canmatrix.Define, str, typing.MutableMapping[str, str]) -> str
     check_define(define)
     define_string = "BA_DEF_ " + define_type
     define_string += ' "' + data_type + '" '
@@ -86,7 +62,6 @@ def create_define(data_type, define, define_type, defaults):
 
 
 def create_attribute_string(attribute, attribute_class, name, value, is_string):
-    # type: (str, str, str, typing.Any, bool) -> str
     if is_string:
         value = '"' + value + '"'
     elif value is None:
@@ -97,7 +72,6 @@ def create_attribute_string(attribute, attribute_class, name, value, is_string):
 
 
 def create_comment_string(comment_class, comment_ident, comment, export_encoding, export_comment_encoding, ignore_encoding_errors):
-    # type: (str, str, str, str, str, str) -> bytes
     if len(comment) == 0:
         return b""
     comment_string = ("CM_ " + comment_class + " " + comment_ident + ' "').encode(export_encoding, 'ignore')
@@ -107,8 +81,6 @@ def create_comment_string(comment_class, comment_ident, comment, export_encoding
 
 
 def dump(in_db, f, **options):
-    # type: (canmatrix.CanMatrix, typing.IO, **typing.Any) -> None
-    # create copy because export changes database
     db = copy.deepcopy(in_db)
 
     dbc_export_encoding = options.get("dbcExportEncoding", 'iso-8859-1')
@@ -153,16 +125,13 @@ def dump(in_db, f, **options):
 
     db.enum_attribs_to_keys()
 
-    # free signals are in special frame in dbc...
     if len(db.signals) > 0:
         free_signals_dummy_frame = canmatrix.Frame("VECTOR__INDEPENDENT_SIG_MSG")
-        # set arbitration id manualy, constructor would not allow this special id
         free_signals_dummy_frame.arbitration_id.extended = True
         free_signals_dummy_frame.arbitration_id.id = 0x40000000
         free_signals_dummy_frame.signals = db.signals
         db.add_frame(free_signals_dummy_frame)
 
-    # shorten long environment variable names
     for env_var_name in copy.deepcopy(db.env_vars):
         if len(env_var_name) > 32:
             db.add_env_attribute(env_var_name, "SystemEnvVarLongSymbol", env_var_name)
@@ -172,11 +141,9 @@ def dump(in_db, f, **options):
     header = "VERSION \"created by canmatrix\"\n\n\nNS_ :\n\nBS_:\n\n"
     f.write(header.encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # ECUs
     f.write("BU_: ".encode(dbc_export_encoding, ignore_encoding_errors))
 
     for ecu in db.ecus:
-        # fix long ecu names:
         if len(ecu.name) > 32:
             ecu.add_attribute("SystemNodeLongSymbol",  ecu.name)
             ecu.name = ecu.name[0:32]
@@ -187,7 +154,6 @@ def dump(in_db, f, **options):
     f.write("\n\n".encode(dbc_export_encoding, ignore_encoding_errors))
 
     if write_val_table:
-        # ValueTables
         for table in sorted(db.value_tables):
             f.write(("VAL_TABLE_ " + table).encode(dbc_export_encoding, ignore_encoding_errors))
             for row in db.value_tables[table]:
@@ -198,7 +164,6 @@ def dump(in_db, f, **options):
     output_names = collections.defaultdict(dict)  # type: typing.Dict[canmatrix.Frame, typing.Dict[canmatrix.Signal, str]]
 
     for frame in db.frames:
-        # fix long frame names , warn if the frame name exceeds 32 characters
         if len(frame.name) > 32:
             frame.add_attribute("SystemMessageLongSymbol", frame.name)
             logger.warning("Frame %s name exceeds 32 characters, consider updating the frame name within"
@@ -206,7 +171,6 @@ def dump(in_db, f, **options):
             frame.name = frame.name[0:32]
             db.add_frame_defines("SystemMessageLongSymbol", "STRING")
 
-        # fix long signal names, warn if the signal name exceeds 32 characters
         for s in frame.signals:
             if len(s.name) > 32:
                 s.add_attribute("SystemSignalLongSymbol", s.name)
@@ -220,7 +184,6 @@ def dump(in_db, f, **options):
             for s in frame.signals
         ))
 
-        # remove "-" from frame names
         if compatibility:
             frame.name = re.sub("[^A-Za-z0-9]", whitespace_replacement, frame.name)
             if frame.name[0].isdigit():
@@ -252,7 +215,6 @@ def dump(in_db, f, **options):
                     name = whitespace_replacement + name
             duplicate_signal_counter[name] += 1
             if dbc_unique_signal_names_per_frame and duplicate_signal_totals[name] > 1:
-                # TODO: pad to 01 in case of 10+ instances, for example?
                 name += str(duplicate_signal_counter[name] - 1)
             output_names[frame][signal] = name
 
@@ -268,7 +230,6 @@ def dump(in_db, f, **options):
 
 
 
-    # Frames
     for frame in db.frames:
         multiplex_written = False
         if len(frame.transmitters) == 0:
@@ -329,18 +290,14 @@ def dump(in_db, f, **options):
         f.write("\n".encode(dbc_export_encoding, ignore_encoding_errors))
     f.write("\n".encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # second Sender:
     for frame in db.frames:
         if len(frame.transmitters) > 1:
             f.write(("BO_TX_BU_ %d : %s;\n" % (frame.arbitration_id.to_compound_integer(), ','.join(frame.transmitters))).encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # frame comments
-    # wow, there are dbcs where comments are encoded with other coding than rest of dbc...
     for frame in db.frames:
         f.write(create_comment_string("BO_", "%d " % frame.arbitration_id.to_compound_integer(), frame.comment, dbc_export_encoding, dbc_export_comment_encoding, dbc_export_encoding))
     f.write("\n".encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # signal comments
     for frame in db.frames:
         for signal in frame.signals:
             if signal.comment:
@@ -353,7 +310,6 @@ def dump(in_db, f, **options):
                     dbc_export_comment_encoding, dbc_export_encoding))
     f.write("\n".encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # ecu comments
     for ecu in db.ecus:
         if ecu.comment:
             f.write(create_comment_string("BU_", ecu.name, ecu.comment, dbc_export_encoding,
@@ -362,7 +318,6 @@ def dump(in_db, f, **options):
 
     defaults = {}  # type: typing.Dict[str, str]
 
-    # write defines
     for (data_type, define) in sorted(list(db.frame_defines.items())):
         f.write(create_define(data_type, define, "BO_", defaults).encode(dbc_export_encoding, 'replace'))
 
@@ -382,25 +337,21 @@ def dump(in_db, f, **options):
         f.write(('BA_DEF_DEF_ "' + define_name + '" ').encode(dbc_export_encoding, ignore_encoding_errors) +
                 defaults[define_name].encode(dbc_export_encoding, 'replace') + ';\n'.encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # ecu-attributes:
     for ecu in db.ecus:
         for attrib, val in sorted(ecu.attributes.items()):
             f.write(create_attribute_string(attrib, "BU_", ecu.name, val, db.ecu_defines[attrib].type == "STRING").encode(dbc_export_encoding, ignore_encoding_errors))
     f.write("\n".encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # global-attributes:
     for attrib, val in sorted(db.attributes.items()):
         f.write(create_attribute_string(attrib, "", "", val, db.global_defines[attrib].type == "STRING").encode(
             dbc_export_encoding, ignore_encoding_errors))
     f.write("\n".encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # messages-attributes:
     for frame in db.frames:
         for attrib, val in sorted(frame.attributes.items()):
             f.write(create_attribute_string(attrib, "BO_", str(frame.arbitration_id.to_compound_integer()), val, db.frame_defines[attrib].type == "STRING").encode(dbc_export_encoding, ignore_encoding_errors))
     f.write("\n".encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # signal-attributes:
     for frame in db.frames:
         for signal in frame.signals:
             for attrib, val in sorted(signal.attributes.items()):
@@ -421,7 +372,6 @@ def dump(in_db, f, **options):
                 f.write(create_attribute_string(attribute, "EV_", "", value,
                                                 db.env_defines[attribute].type == "STRING").encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # signal-values:
     for frame in db.frames:
         for signal in frame.signals:
             if signal.values:
@@ -437,7 +387,6 @@ def dump(in_db, f, **options):
 
                 f.write(";\n".encode(dbc_export_encoding, ignore_encoding_errors))
 
-    # SIG_VALTYPE
     for frame in db.frames:
         for signal in frame.signals:
             if signal.is_float:
@@ -448,7 +397,6 @@ def dump(in_db, f, **options):
                     f.write(('SIG_VALTYPE_ %d %s : 1;\n' % (frame.arbitration_id.to_compound_integer(), output_names[frame][signal])).encode(
                         dbc_export_encoding, ignore_encoding_errors))
 
-    # signal-groups:
     for frame in db.frames:
         for sigGroup in frame.signalGroups:
             f.write(("SIG_GROUP_ " + str(frame.arbitration_id.to_compound_integer()) + " " + sigGroup.name +
@@ -512,7 +460,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
         if len(l) == 0:
             continue
         try:
-        # if 1==1:
             if follow_up == _FollowUps.SIGNAL_COMMENT:
                 try:
                     comment += "\n" + l.decode(dbc_comment_encoding).replace('\\"', '"')
@@ -548,7 +495,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
             if decoded.startswith("BO_ "):
                 regexp = re.compile(r"^BO_ ([^\ ]+) ([^\ ]+) *: *([^\ ]+) ([^\ ]+)")
                 temp = regexp.match(decoded)
-    #            db.frames.addFrame(Frame(temp.group(1), temp.group(2), temp.group(3), temp.group(4)))
                 frame = canmatrix.Frame(temp.group(2), arbitration_id=int(temp.group(1)),
                                         size=int(temp.group(3)), transmitters=temp.group(4).split())
                 db.frames.append(frame)
@@ -567,8 +513,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                     receiver = [b.strip() for b in temp.group(11).split(',')]
 
                     extras = {}  # type: typing.Dict[typing.Any, typing.Any]
-#                    if float_factory is not None:
-#                        extras['float_factory'] = float_factory
 
                     temp_signal = canmatrix.Signal(
                         temp.group(1),
@@ -585,10 +529,8 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                         **extras
                     )
                     if not temp_signal.is_little_endian:
-                        # startbit of motorola coded signals are MSB in dbc
                         temp_signal.set_startbit(int(temp.group(2)), bitNumbering=1)
                     frame.add_signal(temp_signal)
-    #                db.frames.addSignalToLastFrame(tempSig)
                 else:
                     pattern = r"^SG_ +(.+?) +(.+?) *: *(\d+)\|(\d+)@(\d+)([\+|\-]) *\(([0-9.+\-eE]+),([0-9.+\-eE]+)\) *\[([0-9.+\-eE]+)\|([0-9.+\-eE]+)\] +\"(.*)\" +(.*)"
                     regexp = re.compile(pattern)
@@ -615,8 +557,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                             raise Exception('error decoding line', line)
 
                     extras = {}
-#                    if float_factory is not None:
-#                        extras['float_factory'] = float_factory
 
                     temp_signal = canmatrix.Signal(
                         temp.group(1),
@@ -639,7 +579,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                         temp_signal.multiplex = 'Multiplexor'
 
                     if not temp_signal.is_little_endian:
-                        # startbit of motorola coded signals are MSB in dbc
                         temp_signal.set_startbit(int(temp.group(3)), bitNumbering=1)
                     frame.add_signal(temp_signal)
 
@@ -886,7 +825,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                 if frame:
                     signal = frame.signal_by_name(temp.group(2))
                     signal.is_float = True
-    #                SIG_VALTYPE_ 0 float : 1;
 
             elif decoded.startswith("BA_DEF_DEF_ "):
                 pattern = r"^BA_DEF_DEF_ +\"(.+?)\" +(.+?) *;"
@@ -934,11 +872,9 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
                                           "initialValue": initial_value, "evId": ev_id, "accessType": access_type,
                                           "accessNodes": access_nodes, "values": {}})
 
-        # else:
         except:
             print("error with line no: %d" % i)
             print(line)
-# Backtracking
     env_var_names = list(db.env_vars.keys())
     for env_var_name in env_var_names:
         env_var = db.env_vars[env_var_name]
@@ -955,13 +891,7 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
         if frame.attributes.get("SystemMessageLongSymbol", None) is not None:
             frame.name = frame.attributes.get("SystemMessageLongSymbol")[1:-1]
             frame.del_attribute("SystemMessageLongSymbol")
-        # receiver is only given in the signals, so do propagate the receiver
-        # to the frame:
         frame.update_receiver()
-        # extended-flag is implicit in can id, thus repair this:
-        # if frame.id > 0x80000000:
-        #     frame.id -= 0x80000000
-        #     frame.extended = 1
 
         for signal in frame.signals:
             if "GenSigStartValue" in db.signal_defines \
@@ -1006,15 +936,6 @@ def load(f, **options):  # type: (typing.IO, **typing.Any) -> canmatrix.CanMatri
     db.update_ecu_list()
     db.del_ecu("Vector__XXX")
 
-#    db.del_frame_attributes(["GenMsgCycleTime"])
-#    db.del_signal_attributes(["GenSigCycleTime"])
-#    db.del_signal_attributes(["GenSigStartValue"])
-#    if "GenMsgCycleTime" in db.frame_defines:
-#        del (db.frame_defines["GenMsgCycleTime"])
-#    if "GenSigCycleTime" in db.signal_defines:
-#        del (db.signal_defines["GenSigCycleTime"])
-#    if "GenSigStartValue" in db.signal_defines:
-#        del (db.signal_defines["GenSigStartValue"])
 
     free_signals_dummy_frame = db.frame_by_name("VECTOR__INDEPENDENT_SIG_MSG")
     if free_signals_dummy_frame is not None and free_signals_dummy_frame.arbitration_id.id == 0x40000000:
